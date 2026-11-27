@@ -13,6 +13,7 @@ from src.core.trading.shadowing.trading_shadowing_structures import (
     TradingCandidateShadowingMetricEvaluation,
     TradingShadowingRegime,
 )
+from src.core.trading.trading_constants import TOKEN_SYMBOL_MAXIMUM_LENGTH
 from src.core.trading.trading_structures import TradingCortexInferenceSnapshot
 from src.core.utils.date_utils import get_current_local_datetime
 from src.persistence.database_session_manager import DatabaseBaseModel
@@ -48,7 +49,7 @@ class TradingPosition(DatabaseBaseModel):
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     evaluation_id: Mapped[int] = mapped_column(ForeignKey("trading_evaluations.id"), nullable=False)
-    token_symbol: Mapped[str] = mapped_column(String(24), index=True, nullable=False)
+    token_symbol: Mapped[str] = mapped_column(String(TOKEN_SYMBOL_MAXIMUM_LENGTH), index=True, nullable=False)
     blockchain_network: Mapped[str] = mapped_column(String(32), nullable=False)
     token_address: Mapped[str] = mapped_column(String(128), nullable=False)
     pair_address: Mapped[str] = mapped_column(String(128), nullable=False)
@@ -77,7 +78,7 @@ class TradingTrade(DatabaseBaseModel):
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     evaluation_id: Mapped[int] = mapped_column(ForeignKey("trading_evaluations.id"), nullable=False)
     trade_side: Mapped[TradeSide] = mapped_column(SQLAlchemyEnum(TradeSide, name="tradeside", native_enum=False, length=50), index=True)
-    token_symbol: Mapped[str] = mapped_column(String(24), index=True)
+    token_symbol: Mapped[str] = mapped_column(String(TOKEN_SYMBOL_MAXIMUM_LENGTH), index=True)
     blockchain_network: Mapped[str] = mapped_column(String(32), nullable=False)
     execution_price: Mapped[float] = mapped_column(Float, nullable=False)
     execution_quantity: Mapped[float] = mapped_column(Float, nullable=False)
@@ -121,7 +122,7 @@ class TradingEvaluation(DatabaseBaseModel):
     __tablename__ = "trading_evaluations"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
-    token_symbol: Mapped[str] = mapped_column(String(24), index=True, nullable=False)
+    token_symbol: Mapped[str] = mapped_column(String(TOKEN_SYMBOL_MAXIMUM_LENGTH), index=True, nullable=False)
     blockchain_network: Mapped[str] = mapped_column(String(32), nullable=False)
     token_address: Mapped[str] = mapped_column(String(128), index=True, nullable=False)
     pair_address: Mapped[str] = mapped_column(String(128), index=True, nullable=False)
@@ -180,7 +181,7 @@ class TradingShadowingProbe(DatabaseBaseModel):
     )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
-    token_symbol: Mapped[str] = mapped_column(String(24), index=True, nullable=False)
+    token_symbol: Mapped[str] = mapped_column(String(TOKEN_SYMBOL_MAXIMUM_LENGTH), index=True, nullable=False)
     blockchain_network: Mapped[str] = mapped_column(String(32), nullable=False)
     token_address: Mapped[str] = mapped_column(String(128), index=True, nullable=False)
     pair_address: Mapped[str] = mapped_column(String(128), index=True, nullable=False)

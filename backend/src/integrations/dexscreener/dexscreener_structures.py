@@ -7,6 +7,7 @@ from typing import Optional
 from pydantic import BaseModel, Field, model_validator
 
 from src.core.structures.structures import BlockchainNetwork
+from src.core.trading.trading_constants import TOKEN_SYMBOL_MAXIMUM_LENGTH
 from src.core.utils.date_utils import get_current_local_datetime, convert_epoch_to_local_datetime
 
 
@@ -136,6 +137,15 @@ class DexscreenerTokenInformation(_DexscreenerBaseModel):
             if not isinstance(raw_chain_id, BlockchainNetwork):
                 data["chain_id"] = parse_dexscreener_chain(str(raw_chain_id))
         return data
+
+    @model_validator(mode="after")
+    def _reject_overlong_base_token_symbol(self) -> DexscreenerTokenInformation:
+        base_token_symbol_length: int = len(self.base_token.symbol)
+        if base_token_symbol_length > TOKEN_SYMBOL_MAXIMUM_LENGTH:
+            raise ValueError(
+                f"Base token symbol length {base_token_symbol_length} exceeds the maximum of {TOKEN_SYMBOL_MAXIMUM_LENGTH}"
+            )
+        return self
 
     @property
     def age_hours(self) -> float:
