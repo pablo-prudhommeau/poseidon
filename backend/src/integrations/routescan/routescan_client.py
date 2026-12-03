@@ -7,6 +7,7 @@ import httpx
 from web3 import Web3
 
 from src.configuration.config import settings
+from src.integrations.http.http_retry_helpers import send_with_single_transient_retry
 from src.integrations.routescan.routescan_constants import (
     ROUTESCAN_AVALANCHE_ETHERSCAN_API_URL,
     ROUTESCAN_END_BLOCK,
@@ -128,11 +129,13 @@ class RoutescanClient:
                     "apikey": settings.ROUTESCAN_API_KEY,
                 })
 
-                response = await http_client.get(
-                    ROUTESCAN_AVALANCHE_ETHERSCAN_API_URL,
-                    params=request_parameters,
+                response = await send_with_single_transient_retry(
+                    send_request=lambda: http_client.get(
+                        ROUTESCAN_AVALANCHE_ETHERSCAN_API_URL,
+                        params=request_parameters,
+                    ),
+                    request_label=f"Routescan {account_action.value} page {current_page_number}",
                 )
-                response.raise_for_status()
                 response_payload = response.json()
                 raw_result = response_payload.get("result")
 
@@ -161,11 +164,13 @@ class RoutescanClient:
                 timeout=ROUTESCAN_HTTP_TIMEOUT_SECONDS,
                 headers=ROUTESCAN_NO_CACHE_HEADERS,
         ) as http_client:
-            response = await http_client.get(
-                ROUTESCAN_AVALANCHE_ETHERSCAN_API_URL,
-                params=self._cache_busting_parameters(request_parameters),
+            response = await send_with_single_transient_retry(
+                send_request=lambda: http_client.get(
+                    ROUTESCAN_AVALANCHE_ETHERSCAN_API_URL,
+                    params=self._cache_busting_parameters(request_parameters),
+                ),
+                request_label=f"Routescan {request_parameters['action']}",
             )
-            response.raise_for_status()
             response_payload = response.json()
             if not isinstance(response_payload, dict):
                 raise RuntimeError("Routescan API returned a non-object JSON payload")

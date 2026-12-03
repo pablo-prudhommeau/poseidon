@@ -40,6 +40,7 @@ from src.integrations.dexscreener.dexscreener_utils import (
     extract_addresses,
     split_token_addresses_into_chunks,
 )
+from src.integrations.http.http_retry_helpers import send_with_single_transient_retry
 from src.logging.logger import get_application_logger
 
 logger = get_application_logger(__name__)
@@ -68,8 +69,10 @@ async def _http_get_json(
         client: httpx.AsyncClient,
         url: str,
 ) -> Union[Dict[str, JSON], List[JSON], None]:
-    response = await client.get(url, timeout=HTTP_TIMEOUT_SECONDS)
-    response.raise_for_status()
+    response = await send_with_single_transient_retry(
+        send_request=lambda: client.get(url, timeout=HTTP_TIMEOUT_SECONDS),
+        request_label=f"DexScreener {httpx.URL(url).path.rsplit('/', 1)[0]}",
+    )
     try:
         return response.json()
     except ValueError:
