@@ -866,7 +866,7 @@ class AaveDcaPipelineService:
                 self.recovery_service.suspend_order(
                     dca_order,
                     dca_strategy,
-                    transient_error.reason or max_retries_error.reason,
+                    max_retries_error.reason,
                     f"{transient_error} (still failing after {settings.AAVE_DCA_PIPELINE_MAX_RETRY_ATTEMPTS} retries)",
                 )
         except LifiQuoteUnavailableError as quote_unavailable_error:

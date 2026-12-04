@@ -72,6 +72,7 @@ class AaveDcaPipelinePreflightFailureReason(Enum):
     ONCHAIN_EXECUTION_FAILED = "ONCHAIN_EXECUTION_FAILED"
     SWAP_AMOUNT_BELOW_ROUTE_MINIMUM = "SWAP_AMOUNT_BELOW_ROUTE_MINIMUM"
     MAX_RETRIES_EXCEEDED = "MAX_RETRIES_EXCEEDED"
+    STRATEGY_UNDERFUNDED = "STRATEGY_UNDERFUNDED"
 
 
 class AaveDcaPipelineOnchainFailureRetryPolicy(Enum):
@@ -80,9 +81,7 @@ class AaveDcaPipelineOnchainFailureRetryPolicy(Enum):
 
 
 class AaveDcaTransientPipelineError(RuntimeError):
-    def __init__(self, message: str = "", reason: Optional[str] = None) -> None:
-        self.reason = reason
-        super().__init__(message)
+    pass
 
 
 class AaveDcaBlockingPipelineError(RuntimeError):
@@ -210,3 +209,23 @@ class AllocationResult(BaseModel):
     dry_powder_delta: float
     allocation_decision: AaveDcaAllocationDecision
     allocation_multiplier: float
+
+
+class AaveDcaFundingRequirement(BaseModel):
+    source_asset_symbol: str
+    required_amount: float
+    aave_supply_balance: float
+    missing_amount: float
+    is_sufficient: bool
+
+    def describe(self) -> str:
+        return (
+            f"Aave {self.source_asset_symbol} balance {self.aave_supply_balance:.6f} does not cover "
+            f"the strategy budget {self.required_amount:.6f} (missing {self.missing_amount:.6f})"
+        )
+
+
+class AaveDcaInsufficientFundingError(Exception):
+    def __init__(self, funding_requirement: AaveDcaFundingRequirement) -> None:
+        self.funding_requirement = funding_requirement
+        super().__init__(funding_requirement.describe())

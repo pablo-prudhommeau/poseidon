@@ -25,12 +25,12 @@ from src.core.aavedca.aave_dca_notification_service import build_dca_order_teleg
 from src.core.aavedca.aave_dca_pipeline_recovery_service import AaveDcaPipelineRecoveryService
 from src.core.aavedca.aave_dca_pipeline_service import AaveDcaPipelineService
 from src.core.aavedca.aave_dca_structures import (
+    AaveDcaBlockingPipelineError,
     AaveDcaOrderStatus,
     AaveDcaPipelineOperation,
     AaveDcaPipelineOperationStatus,
     AaveDcaPipelineOperationStep,
     AaveDcaStrategyStatus,
-    AaveDcaTransientPipelineError,
 )
 from src.core.structures.structures import BlockchainNetwork
 from src.integrations.aave.aave_structures import (
@@ -445,39 +445,39 @@ def _build_failing_preflight_service(preflight_failure: BaseException) -> MagicM
     return preflight_service
 
 
-def _aave_shortfall() -> AaveDcaTransientPipelineError:
-    return AaveDcaTransientPipelineError(AAVE_SHORTFALL_DETAIL, reason="INSUFFICIENT_AAVE_SUPPLY_BALANCE")
+def _aave_shortfall() -> AaveDcaBlockingPipelineError:
+    return AaveDcaBlockingPipelineError("INSUFFICIENT_AAVE_SUPPLY_BALANCE", AAVE_SHORTFALL_DETAIL)
 
 
-def test_execute_live_pipeline_schedules_a_retry_instead_of_suspending_on_an_aave_balance_shortfall() -> None:
+def test_execute_live_pipeline_suspends_at_once_on_an_aave_balance_shortfall_with_its_amounts() -> None:
     database_session = build_aave_dca_database_session()
     dca_strategy = _persist_strategy(database_session)
     dca_order = _persist_order(database_session, dca_strategy, AaveDcaOrderStatus.AWAITING_WITHDRAW)
-    aave_executor = _build_aave_executor([])
-    pipeline_service = _build_pipeline_service(database_session, aave_executor, _build_failing_preflight_service(_aave_shortfall()))
-
-    _run_live_pipeline(pipeline_service, dca_order, dca_strategy, _build_swap_route(LIFI_EVM_DIAMOND_CONTRACT_ADDRESS))
-
-    assert dca_order.suspension_reason is None
-    assert dca_order.pipeline_attempt_count == 1
-    assert dca_order.next_attempt_at is not None
-    aave_executor.broadcast_withdrawal.assert_not_called()
-
-
-def test_execute_live_pipeline_suspends_with_the_shortfall_reason_and_amounts_once_retries_are_exhausted() -> None:
-    database_session = build_aave_dca_database_session()
-    dca_strategy = _persist_strategy(database_session)
-    dca_order = _persist_order(database_session, dca_strategy, AaveDcaOrderStatus.AWAITING_WITHDRAW)
-    dca_order.pipeline_attempt_count = 4
     aave_executor = _build_aave_executor([])
     pipeline_service = _build_pipeline_service(database_session, aave_executor, _build_failing_preflight_service(_aave_shortfall()))
 
     _run_live_pipeline(pipeline_service, dca_order, dca_strategy, _build_swap_route(LIFI_EVM_DIAMOND_CONTRACT_ADDRESS))
 
     assert dca_order.suspension_reason == "INSUFFICIENT_AAVE_SUPPLY_BALANCE"
-    assert dca_order.next_attempt_at is None
+    assert dca_order.pipeline_attempt_count == 0
+    assert read_pipeline_suspension_detail(dca_order.pipeline_operations) == AAVE_SHORTFALL_DETAIL
+    aave_executor.broadcast_withdrawal.assert_not_called()
+
+
+def test_execute_live_pipeline_suspends_with_the_network_failure_once_retries_are_exhausted() -> None:
+    database_session = build_aave_dca_database_session()
+    dca_strategy = _persist_strategy(database_session)
+    dca_order = _persist_order(database_session, dca_strategy, AaveDcaOrderStatus.AWAITING_WITHDRAW)
+    dca_order.pipeline_attempt_count = 4
+    aave_executor = _build_aave_executor([])
+    preflight_service = _build_failing_preflight_service(httpx.ConnectTimeout("connect timed out"))
+    pipeline_service = _build_pipeline_service(database_session, aave_executor, preflight_service)
+
+    _run_live_pipeline(pipeline_service, dca_order, dca_strategy, _build_swap_route(LIFI_EVM_DIAMOND_CONTRACT_ADDRESS))
+
+    assert dca_order.suspension_reason == "MAX_RETRIES_EXCEEDED"
     assert read_pipeline_suspension_detail(dca_order.pipeline_operations) == (
-        f"{AAVE_SHORTFALL_DETAIL} (still failing after 4 retries)"
+        "Live pipeline preflight could not read balances: ConnectTimeout: connect timed out (still failing after 4 retries)"
     )
     aave_executor.broadcast_withdrawal.assert_not_called()
 

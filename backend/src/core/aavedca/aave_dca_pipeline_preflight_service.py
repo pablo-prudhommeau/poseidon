@@ -9,7 +9,6 @@ from src.core.aavedca.aave_dca_structures import (
     AaveDcaOrderStatus,
     AaveDcaPipelinePreflightFailureReason,
     AaveDcaPipelinePreflightResult,
-    AaveDcaTransientPipelineError,
 )
 from src.core.structures.structures import BlockchainNetwork
 from src.integrations.aave.aave_executor import AaveExecutor
@@ -17,15 +16,6 @@ from src.logging.logger import get_application_logger
 from src.persistence.models import AaveDcaOrder, AaveDcaStrategy
 
 logger = get_application_logger(__name__)
-
-TRANSIENT_PREFLIGHT_FAILURE_REASONS: frozenset[AaveDcaPipelinePreflightFailureReason] = frozenset(
-    {
-        AaveDcaPipelinePreflightFailureReason.INSUFFICIENT_AAVE_SUPPLY_BALANCE,
-        AaveDcaPipelinePreflightFailureReason.INSUFFICIENT_WALLET_SOURCE_BALANCE,
-        AaveDcaPipelinePreflightFailureReason.INSUFFICIENT_NATIVE_GAS_BALANCE,
-    }
-)
-
 
 def describe_preflight_failure(
         preflight_result: AaveDcaPipelinePreflightResult,
@@ -186,8 +176,6 @@ class AaveDcaPipelinePreflightService:
             source_asset_decimals=dca_strategy.source_asset_decimals,
             minimum_native_gas_reserve_avax=settings.AAVE_DCA_MINIMUM_NATIVE_GAS_RESERVE_AVAX,
         )
-        if preflight_result.failure_reason in TRANSIENT_PREFLIGHT_FAILURE_REASONS:
-            raise AaveDcaTransientPipelineError(failure_detail, reason=failure_reason)
         raise AaveDcaBlockingPipelineError(failure_reason, failure_detail)
 
     async def poll_target_asset_balance_after_swap(

@@ -12,7 +12,6 @@ from src.core.aavedca.aave_dca_structures import (
     AaveDcaOrderStatus,
     AaveDcaPipelinePreflightFailureReason,
     AaveDcaPipelinePreflightResult,
-    AaveDcaTransientPipelineError,
 )
 from src.core.structures.structures import BlockchainNetwork
 
@@ -79,8 +78,8 @@ def _run_preflight_for_amount(aave_supply_balance: float, required_execution_amo
     )
 
 
-def test_run_live_pipeline_preflight_raises_a_retryable_error_naming_the_aave_shortfall() -> None:
-    with pytest.raises(AaveDcaTransientPipelineError) as raised_error:
+def test_run_live_pipeline_preflight_blocks_an_aave_shortfall_with_its_amounts() -> None:
+    with pytest.raises(AaveDcaBlockingPipelineError) as raised_error:
         _run_preflight_for_amount(aave_supply_balance=7.148172, required_execution_amount_base_units=11_254_684)
 
     assert raised_error.value.reason == "INSUFFICIENT_AAVE_SUPPLY_BALANCE"

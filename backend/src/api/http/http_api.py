@@ -25,6 +25,7 @@ from src.cache.cache_invalidator import cache_invalidator
 from src.cache.cache_realm import CacheRealm
 from src.core.aavedca.aave_dca_structures import (
     AaveDcaActiveStrategyConflictError,
+    AaveDcaInsufficientFundingError,
     AaveDcaInsufficientNativeGasError,
     AaveDcaStrategyNotFoundError,
     AaveDcaStrategyStatusTransitionError,
@@ -80,6 +81,9 @@ async def create_new_aave_dca_strategy(
                 f"required {exception.native_gas_requirement.required_balance_avax:.4f})"
             ),
         ) from exception
+    except AaveDcaInsufficientFundingError as exception:
+        logger.info("[HTTP][AAVEDCA][STRATEGY][CREATE] DCA strategy creation refused: %s", exception)
+        raise HTTPException(status_code=409, detail=build_insufficient_funding_detail(exception)) from exception
     logger.info(
         "[HTTP][AAVEDCA][STRATEGY][CREATE] Successfully created DCA strategy with id %s generating %s orders",
         create_response.strategy_id,
@@ -89,8 +93,17 @@ async def create_new_aave_dca_strategy(
     return create_response
 
 
+def build_insufficient_funding_detail(exception: AaveDcaInsufficientFundingError) -> str:
+    funding_requirement = exception.funding_requirement
+    return (
+        f"Insufficient Aave {funding_requirement.source_asset_symbol}: add {funding_requirement.missing_amount:.2f} "
+        f"{funding_requirement.source_asset_symbol} (Aave balance {funding_requirement.aave_supply_balance:.2f}, "
+        f"budget {funding_requirement.required_amount:.2f})"
+    )
+
+
 @router.patch("/api/dca/strategies/{strategy_uid}/status", tags=["dca"])
-def update_aave_dca_strategy_status_route(
+async def update_aave_dca_strategy_status_route(
         strategy_uid: int,
         status_payload: AaveDcaStrategyStatusUpdatePayload,
         database_session: Session = Depends(get_fastapi_database_session),
@@ -101,7 +114,7 @@ def update_aave_dca_strategy_status_route(
         strategy_uid,
     )
     try:
-        status_update_response = update_aave_dca_strategy_status_from_payload(database_session, strategy_uid, status_payload)
+        status_update_response = await update_aave_dca_strategy_status_from_payload(database_session, strategy_uid, status_payload)
     except AaveDcaStrategyNotFoundError as exception:
         logger.info("[HTTP][AAVEDCA][STRATEGY][STATUS] DCA strategy id %s not found: %s", strategy_uid, exception)
         raise HTTPException(status_code=404, detail="DCA strategy not found") from exception
@@ -111,6 +124,9 @@ def update_aave_dca_strategy_status_route(
     except AaveDcaActiveStrategyConflictError as exception:
         logger.info("[HTTP][AAVEDCA][STRATEGY][STATUS] DCA strategy id %s activation refused: %s", strategy_uid, exception)
         raise HTTPException(status_code=409, detail="Another DCA strategy is already active on this blockchain") from exception
+    except AaveDcaInsufficientFundingError as exception:
+        logger.info("[HTTP][AAVEDCA][STRATEGY][STATUS] DCA strategy id %s activation refused: %s", strategy_uid, exception)
+        raise HTTPException(status_code=409, detail=build_insufficient_funding_detail(exception)) from exception
 
     logger.info(
         "[HTTP][AAVEDCA][STRATEGY][STATUS] DCA strategy id %s moved from %s to %s",

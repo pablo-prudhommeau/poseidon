@@ -17,6 +17,8 @@ from src.api.http.api_schemas import AaveDcaStrategyCreatePayload, AaveDcaStrate
 from src.api.http.http_helpers import create_aave_dca_strategy_from_payload
 from src.core.aavedca.aave_dca_structures import (
     AaveDcaActiveStrategyConflictError,
+    AaveDcaFundingRequirement,
+    AaveDcaInsufficientFundingError,
     AaveDcaInsufficientNativeGasError,
     AaveDcaNativeGasRequirement,
     AaveDcaStrategyStatus,
@@ -156,6 +158,7 @@ def test_create_aave_dca_strategy_from_payload_checks_the_gas_in_live_mode_only(
         with (
             patch("src.api.http.http_helpers.settings") as mock_settings,
             patch("src.api.http.http_helpers.ensure_aave_dca_native_gas_for_new_strategy", new=AsyncMock()) as mock_gas_check,
+            patch("src.api.http.http_helpers.ensure_aave_dca_funding", new=AsyncMock()),
             patch("src.api.http.http_helpers.generate_comparative_snapshot", new=AsyncMock(side_effect=RuntimeError("backtest skipped"))),
         ):
             mock_settings.AAVE_DCA_PAPER_MODE = is_paper_mode
@@ -163,3 +166,88 @@ def test_create_aave_dca_strategy_from_payload_checks_the_gas_in_live_mode_only(
                 asyncio.run(create_aave_dca_strategy_from_payload(build_aave_dca_database_session(), _build_strategy_create_payload()))
 
         assert mock_gas_check.await_count == expected_gas_check_count
+
+
+def _underfunded(required_amount: float) -> AaveDcaInsufficientFundingError:
+    return AaveDcaInsufficientFundingError(
+        AaveDcaFundingRequirement(
+            source_asset_symbol="USDC",
+            required_amount=required_amount,
+            aave_supply_balance=95.799088,
+            missing_amount=required_amount - 95.799088,
+            is_sufficient=False,
+        )
+    )
+
+
+def test_create_aave_dca_strategy_from_payload_refuses_a_budget_above_the_aave_balance_and_writes_nothing() -> None:
+    database_session = build_aave_dca_database_session()
+    with (
+        patch("src.api.http.http_helpers.settings") as mock_settings,
+        patch("src.api.http.http_helpers.ensure_aave_dca_native_gas_for_new_strategy", new=AsyncMock()),
+        patch("src.api.http.http_helpers.ensure_aave_dca_funding", new=AsyncMock(side_effect=_underfunded(100.0))) as mock_funding_check,
+    ):
+        mock_settings.AAVE_DCA_PAPER_MODE = False
+        with pytest.raises(AaveDcaInsufficientFundingError):
+            asyncio.run(create_aave_dca_strategy_from_payload(database_session, _build_strategy_create_payload()))
+
+    assert mock_funding_check.await_args.kwargs["required_amount"] == 100.0
+    assert database_session.query(AaveDcaStrategy).count() == 0
+
+
+def test_create_aave_dca_strategy_from_payload_never_checks_the_funding_in_paper_mode() -> None:
+    with (
+        patch("src.api.http.http_helpers.settings") as mock_settings,
+        patch("src.api.http.http_helpers.ensure_aave_dca_funding", new=AsyncMock()) as mock_funding_check,
+        patch("src.api.http.http_helpers.generate_comparative_snapshot", new=AsyncMock(side_effect=RuntimeError("backtest skipped"))),
+    ):
+        mock_settings.AAVE_DCA_PAPER_MODE = True
+        with pytest.raises(RuntimeError, match="backtest skipped"):
+            asyncio.run(create_aave_dca_strategy_from_payload(build_aave_dca_database_session(), _build_strategy_create_payload()))
+
+    mock_funding_check.assert_not_called()
+
+
+def test_create_new_aave_dca_strategy_route_returns_409_with_the_missing_funds() -> None:
+    with patch(
+        "src.api.http.http_api.create_aave_dca_strategy_from_payload",
+        new=AsyncMock(side_effect=_underfunded(100.0)),
+    ):
+        response: Response = TestClient(create_app()).post(
+            "/api/dca/strategies",
+            json=_build_strategy_create_payload().model_dump(mode="json"),
+        )
+
+    assert response.status_code == 409
+    assert response.json()["detail"] == "Insufficient Aave USDC: add 4.20 USDC (Aave balance 95.80, budget 100.00)"
+
+
+def test_update_aave_dca_strategy_status_route_refuses_to_resume_an_underfunded_strategy() -> None:
+    database_session = build_aave_dca_database_session()
+    paused_strategy = _persist_strategy(database_session, AaveDcaStrategyStatus.PAUSED)
+    paused_strategy.total_deployed_amount = 900.0
+    with (
+        patch("src.api.http.http_helpers.settings") as mock_settings,
+        patch("src.api.http.http_helpers.ensure_aave_dca_funding", new=AsyncMock(side_effect=_underfunded(100.0))) as mock_funding_check,
+    ):
+        mock_settings.AAVE_DCA_PAPER_MODE = False
+        response: Response = _send_status_update(database_session, paused_strategy.id, "ACTIVE")
+
+    assert response.status_code == 409
+    assert "add 4.20 USDC" in response.json()["detail"]
+    assert mock_funding_check.await_args.kwargs["required_amount"] == 100.0
+    assert paused_strategy.strategy_status == AaveDcaStrategyStatus.PAUSED
+
+
+def test_update_aave_dca_strategy_status_route_pauses_without_checking_the_funding() -> None:
+    database_session = build_aave_dca_database_session()
+    dca_strategy = _persist_strategy(database_session, AaveDcaStrategyStatus.ACTIVE)
+    with (
+        patch("src.api.http.http_helpers.settings") as mock_settings,
+        patch("src.api.http.http_helpers.ensure_aave_dca_funding", new=AsyncMock()) as mock_funding_check,
+    ):
+        mock_settings.AAVE_DCA_PAPER_MODE = False
+        response: Response = _send_status_update(database_session, dca_strategy.id, "PAUSED")
+
+    assert response.status_code == 200
+    mock_funding_check.assert_not_called()

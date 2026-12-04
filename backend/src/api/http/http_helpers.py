@@ -27,6 +27,7 @@ from src.api.serializers import (
 from src.cache.cache_invalidator import cache_invalidator
 from src.cache.cache_realm import CacheRealm
 from src.configuration.config import settings
+from src.core.aavedca.aave_dca_funding_guard_service import compute_aave_dca_remaining_budget, ensure_aave_dca_funding
 from src.core.aavedca.aave_dca_gas_reserve_service import ensure_aave_dca_native_gas_for_new_strategy
 from src.core.aavedca.aave_dca_helpers import generate_comparative_snapshot, generate_linear_execution_calendar
 from src.core.aavedca.aave_dca_strategy_status_service import (
@@ -34,6 +35,7 @@ from src.core.aavedca.aave_dca_strategy_status_service import (
     update_aave_dca_strategy_status,
 )
 from src.core.aavedca.aave_dca_structures import AaveDcaStrategyStatus, AaveDcaStrategyStatusChange
+from src.core.aavedca.aave_dca_utils import is_aave_dca_strategy_status_transition_allowed
 from src.core.structures.structures import BlockchainNetwork
 from src.core.trading.analytics.trading_analytics_helpers import (
     build_exit_reason_by_evaluation_id,
@@ -289,6 +291,14 @@ async def create_aave_dca_strategy_from_payload(
             blockchain_network=strategy_payload.blockchain_network,
             order_count=strategy_payload.total_planned_executions,
         )
+        await ensure_aave_dca_funding(
+            aave_executor=aave_executor_client,
+            blockchain_network=strategy_payload.blockchain_network,
+            source_asset_address=strategy_payload.source_asset_address,
+            source_asset_symbol=strategy_payload.source_asset_symbol,
+            source_asset_decimals=strategy_payload.source_asset_decimals,
+            required_amount=strategy_payload.total_allocated_budget,
+        )
 
     backtest_comparative_snapshot = await generate_comparative_snapshot(
         symbol=strategy_payload.binance_trading_pair,
@@ -319,11 +329,42 @@ async def create_aave_dca_strategy_from_payload(
     )
 
 
-def update_aave_dca_strategy_status_from_payload(
+async def ensure_aave_dca_funding_before_activation(
+        database_session: Session,
+        strategy_uid: int,
+        requested_status: AaveDcaStrategyStatus,
+) -> None:
+    if requested_status != AaveDcaStrategyStatus.ACTIVE or settings.AAVE_DCA_PAPER_MODE:
+        return
+    dca_strategy_dao = AaveDcaStrategyDao(database_session)
+    dca_strategy: Optional[AaveDcaStrategy] = dca_strategy_dao.retrieve_by_id(strategy_uid)
+    if dca_strategy is None:
+        return
+    previous_status = AaveDcaStrategyStatus(dca_strategy.strategy_status)
+    if previous_status == requested_status or not is_aave_dca_strategy_status_transition_allowed(previous_status, requested_status):
+        return
+    blockchain_network = BlockchainNetwork(dca_strategy.blockchain_network.lower())
+    ensure_no_other_active_aave_dca_strategy(
+        strategy_dao=dca_strategy_dao,
+        blockchain_network=blockchain_network,
+        excluded_strategy_id=strategy_uid,
+    )
+    await ensure_aave_dca_funding(
+        aave_executor=aave_executor_client,
+        blockchain_network=blockchain_network,
+        source_asset_address=dca_strategy.source_asset_address,
+        source_asset_symbol=dca_strategy.source_asset_symbol,
+        source_asset_decimals=dca_strategy.source_asset_decimals,
+        required_amount=compute_aave_dca_remaining_budget(dca_strategy),
+    )
+
+
+async def update_aave_dca_strategy_status_from_payload(
         database_session: Session,
         strategy_uid: int,
         status_payload: AaveDcaStrategyStatusUpdatePayload,
 ) -> AaveDcaStrategyStatusUpdateResponse:
+    await ensure_aave_dca_funding_before_activation(database_session, strategy_uid, status_payload.strategy_status)
     strategy_status_change: AaveDcaStrategyStatusChange = update_aave_dca_strategy_status(
         database_session=database_session,
         strategy_id=strategy_uid,

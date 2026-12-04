@@ -7,13 +7,19 @@ from sqlalchemy.orm import Session
 from src.cache.cache_invalidator import cache_invalidator
 from src.cache.cache_realm import CacheRealm
 from src.configuration.config import settings
+from src.core.aavedca.aave_dca_funding_guard_service import (
+    assess_aave_dca_funding_requirement,
+    compute_aave_dca_remaining_budget,
+)
 from src.core.aavedca.aave_dca_gas_reserve_service import alert_aave_dca_native_gas_shortfall
 from src.core.aavedca.aave_dca_helpers import calculate_dynamic_allocation, create_empty_pipeline_operations
 from src.core.aavedca.aave_dca_notification_service import publish_dca_order_telegram_message
 from src.core.aavedca.aave_dca_pipeline_service import AaveDcaPipelineService
 from src.core.aavedca.aave_dca_structures import (
     AaveDcaAllocationDecision,
+    AaveDcaFundingRequirement,
     AaveDcaOrderStatus,
+    AaveDcaPipelinePreflightFailureReason,
     AaveDcaStrategyStatus,
 )
 from src.core.structures.structures import BlockchainNetwork
@@ -74,6 +80,33 @@ class AaveDcaOrderSchedulingService:
                 exception,
             )
 
+    async def _suspend_order_when_strategy_is_underfunded(self, dca_order: AaveDcaOrder, dca_strategy: AaveDcaStrategy) -> bool:
+        if settings.AAVE_DCA_PAPER_MODE:
+            return False
+        funding_requirement: AaveDcaFundingRequirement = await assess_aave_dca_funding_requirement(
+            aave_executor=self.aave_executor,
+            blockchain_network=BlockchainNetwork(dca_strategy.blockchain_network.lower()),
+            source_asset_address=dca_strategy.source_asset_address,
+            source_asset_symbol=dca_strategy.source_asset_symbol,
+            source_asset_decimals=dca_strategy.source_asset_decimals,
+            required_amount=compute_aave_dca_remaining_budget(dca_strategy),
+        )
+        if funding_requirement.is_sufficient:
+            return False
+        logger.warning(
+            "Order %s of strategy %s is not executed: %s",
+            dca_order.id,
+            dca_strategy.id,
+            funding_requirement.describe(),
+        )
+        self.pipeline_service.recovery_service.suspend_order(
+            dca_order,
+            dca_strategy,
+            AaveDcaPipelinePreflightFailureReason.STRATEGY_UNDERFUNDED.value,
+            funding_requirement.describe(),
+        )
+        return True
+
     async def process_scheduled_dca_order(self, dca_order: AaveDcaOrder, dca_strategy: AaveDcaStrategy) -> None:
         pipeline_resume_statuses = (
             AaveDcaOrderStatus.AWAITING_WITHDRAW,
@@ -131,6 +164,9 @@ class AaveDcaOrderSchedulingService:
             return
 
         if dca_order.order_status == AaveDcaOrderStatus.PENDING:
+            if await self._suspend_order_when_strategy_is_underfunded(dca_order, dca_strategy):
+                return
+
             ema_warmup_limit = settings.AAVE_DCA_EMA50_WARMUP_KLINES
             market_data = await fetch_exponential_moving_average_and_price(dca_strategy.binance_trading_pair, "1h", ema_warmup_limit)
 
