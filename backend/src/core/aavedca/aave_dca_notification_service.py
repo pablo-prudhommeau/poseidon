@@ -9,7 +9,11 @@ from sqlalchemy.orm import Session
 from src.cache.cache_invalidator import cache_invalidator
 from src.cache.cache_realm import CacheRealm
 from src.configuration.config import settings
-from src.core.aavedca.aave_dca_helpers import deserialize_pipeline_operations
+from src.core.aavedca.aave_dca_helpers import (
+    deserialize_pipeline_operations,
+    read_pipeline_suspension_detail,
+    write_pipeline_suspension_detail,
+)
 from src.core.aavedca.aave_dca_structures import (
     AaveDcaAllocationDecision,
     AaveDcaNativeGasRequirement,
@@ -133,6 +137,9 @@ def build_dca_order_telegram_body(
         pipeline_section_lines.append(
             f"🛑 <b>Raison:</b> <code>{html.escape(dca_order.suspension_reason)}</code>"
         )
+        suspension_detail: Optional[str] = read_pipeline_suspension_detail(dca_order.pipeline_operations)
+        if suspension_detail is not None:
+            pipeline_section_lines.append(f"↳ <code>{html.escape(suspension_detail)}</code>")
 
     pipeline_operations_container = deserialize_pipeline_operations(dca_order.pipeline_operations)
     for pipeline_operation in pipeline_operations_container.pipeline_operations:
@@ -505,6 +512,10 @@ class AaveDcaNotificationService:
             target_dca_order.suspension_reason = None
             target_dca_order.pipeline_attempt_count = 0
             target_dca_order.next_attempt_at = None
+            target_dca_order.pipeline_operations = write_pipeline_suspension_detail(
+                target_dca_order.pipeline_operations,
+                None,
+            )
             if target_dca_order.telegram_message_id is None:
                 target_dca_order.telegram_message_id = origin_message_identifier
             order_dao.save(target_dca_order)

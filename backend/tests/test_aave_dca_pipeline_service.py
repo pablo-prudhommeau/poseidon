@@ -4,6 +4,7 @@ import asyncio
 from typing import Optional
 from unittest.mock import AsyncMock, MagicMock, patch
 
+import httpx
 from sqlalchemy.orm import Session
 
 from aave_dca_test_helpers import (
@@ -14,7 +15,13 @@ from aave_dca_test_helpers import (
     build_aave_dca_order,
     build_aave_dca_strategy,
 )
-from src.core.aavedca.aave_dca_helpers import append_pipeline_operation, deserialize_pipeline_operations
+from src.core.aavedca.aave_dca_helpers import (
+    append_pipeline_operation,
+    deserialize_pipeline_operations,
+    find_pending_broadcast_operation,
+    read_pipeline_suspension_detail,
+)
+from src.core.aavedca.aave_dca_notification_service import build_dca_order_telegram_body
 from src.core.aavedca.aave_dca_pipeline_recovery_service import AaveDcaPipelineRecoveryService
 from src.core.aavedca.aave_dca_pipeline_service import AaveDcaPipelineService
 from src.core.aavedca.aave_dca_structures import (
@@ -23,6 +30,7 @@ from src.core.aavedca.aave_dca_structures import (
     AaveDcaPipelineOperationStatus,
     AaveDcaPipelineOperationStep,
     AaveDcaStrategyStatus,
+    AaveDcaTransientPipelineError,
 )
 from src.core.structures.structures import BlockchainNetwork
 from src.integrations.aave.aave_structures import (
@@ -140,6 +148,7 @@ def _run_live_pipeline(
         mock_settings.AAVE_DCA_SWAP_PRICE_DEVIATION_MAX_PERCENT = 0.5
         mock_settings.AAVE_DCA_SWAP_SETTLEMENT_POLL_INTERVAL_SECONDS = 0.0
         mock_settings.AAVE_DCA_SWAP_SETTLEMENT_POLL_TIMEOUT_SECONDS = 0.0
+        mock_settings.AAVE_DCA_PIPELINE_MAX_RETRY_ATTEMPTS = 4
         asyncio.run(pipeline_service.execute_onchain_defi_routing_pipeline(dca_order, dca_strategy))
 
 
@@ -425,3 +434,129 @@ def test_execute_live_pipeline_suspends_the_order_when_a_transaction_cannot_be_s
 
     assert dca_order.suspension_reason == "ONCHAIN_EXECUTION_FAILED"
     assert _operations(dca_order, AaveDcaPipelineOperationStep.WITHDRAW)[-1].failure_message == "nonce too low"
+
+
+AAVE_SHORTFALL_DETAIL: str = "Aave USDC balance 7.148172 is below the order amount 11.254684 (missing 4.106512)"
+
+
+def _build_failing_preflight_service(preflight_failure: BaseException) -> MagicMock:
+    preflight_service = _build_preflight_service(0)
+    preflight_service.run_live_pipeline_preflight = AsyncMock(side_effect=preflight_failure)
+    return preflight_service
+
+
+def _aave_shortfall() -> AaveDcaTransientPipelineError:
+    return AaveDcaTransientPipelineError(AAVE_SHORTFALL_DETAIL, reason="INSUFFICIENT_AAVE_SUPPLY_BALANCE")
+
+
+def test_execute_live_pipeline_schedules_a_retry_instead_of_suspending_on_an_aave_balance_shortfall() -> None:
+    database_session = build_aave_dca_database_session()
+    dca_strategy = _persist_strategy(database_session)
+    dca_order = _persist_order(database_session, dca_strategy, AaveDcaOrderStatus.AWAITING_WITHDRAW)
+    aave_executor = _build_aave_executor([])
+    pipeline_service = _build_pipeline_service(database_session, aave_executor, _build_failing_preflight_service(_aave_shortfall()))
+
+    _run_live_pipeline(pipeline_service, dca_order, dca_strategy, _build_swap_route(LIFI_EVM_DIAMOND_CONTRACT_ADDRESS))
+
+    assert dca_order.suspension_reason is None
+    assert dca_order.pipeline_attempt_count == 1
+    assert dca_order.next_attempt_at is not None
+    aave_executor.broadcast_withdrawal.assert_not_called()
+
+
+def test_execute_live_pipeline_suspends_with_the_shortfall_reason_and_amounts_once_retries_are_exhausted() -> None:
+    database_session = build_aave_dca_database_session()
+    dca_strategy = _persist_strategy(database_session)
+    dca_order = _persist_order(database_session, dca_strategy, AaveDcaOrderStatus.AWAITING_WITHDRAW)
+    dca_order.pipeline_attempt_count = 4
+    aave_executor = _build_aave_executor([])
+    pipeline_service = _build_pipeline_service(database_session, aave_executor, _build_failing_preflight_service(_aave_shortfall()))
+
+    _run_live_pipeline(pipeline_service, dca_order, dca_strategy, _build_swap_route(LIFI_EVM_DIAMOND_CONTRACT_ADDRESS))
+
+    assert dca_order.suspension_reason == "INSUFFICIENT_AAVE_SUPPLY_BALANCE"
+    assert dca_order.next_attempt_at is None
+    assert read_pipeline_suspension_detail(dca_order.pipeline_operations) == (
+        f"{AAVE_SHORTFALL_DETAIL} (still failing after 4 retries)"
+    )
+    aave_executor.broadcast_withdrawal.assert_not_called()
+
+
+def test_execute_live_pipeline_schedules_a_retry_when_the_preflight_cannot_reach_the_network() -> None:
+    database_session = build_aave_dca_database_session()
+    dca_strategy = _persist_strategy(database_session)
+    dca_order = _persist_order(database_session, dca_strategy, AaveDcaOrderStatus.AWAITING_WITHDRAW)
+    aave_executor = _build_aave_executor([])
+    preflight_service = _build_failing_preflight_service(httpx.ConnectTimeout("connect timed out"))
+    pipeline_service = _build_pipeline_service(database_session, aave_executor, preflight_service)
+
+    _run_live_pipeline(pipeline_service, dca_order, dca_strategy, _build_swap_route(LIFI_EVM_DIAMOND_CONTRACT_ADDRESS))
+
+    assert dca_order.suspension_reason is None
+    assert dca_order.pipeline_attempt_count == 1
+    aave_executor.broadcast_withdrawal.assert_not_called()
+
+
+def test_execute_live_pipeline_names_an_unexpected_failure_and_keeps_the_pending_broadcast_visible() -> None:
+    database_session = build_aave_dca_database_session()
+    dca_strategy = _persist_strategy(database_session)
+    dca_order = _persist_order(database_session, dca_strategy, AaveDcaOrderStatus.AWAITING_WITHDRAW)
+    dca_order.pipeline_operations = append_pipeline_operation(
+        dca_order.pipeline_operations,
+        AaveDcaPipelineOperation(
+            step=AaveDcaPipelineOperationStep.WITHDRAW,
+            status=AaveDcaPipelineOperationStatus.BROADCASTED,
+            transaction_hash=WITHDRAWAL_BROADCAST.transaction_hash,
+            nonce=WITHDRAWAL_BROADCAST.nonce,
+        ),
+    )
+    aave_executor = _build_aave_executor([])
+    pipeline_service = _build_pipeline_service(
+        database_session,
+        aave_executor,
+        _build_failing_preflight_service(RuntimeError("decoder exploded")),
+    )
+
+    _run_live_pipeline(pipeline_service, dca_order, dca_strategy, _build_swap_route(LIFI_EVM_DIAMOND_CONTRACT_ADDRESS))
+
+    assert dca_order.suspension_reason == "ONCHAIN_EXECUTION_FAILED"
+    assert read_pipeline_suspension_detail(dca_order.pipeline_operations) == (
+        "Unexpected pipeline failure: RuntimeError: decoder exploded"
+    )
+    pending_broadcast_operation = find_pending_broadcast_operation(dca_order.pipeline_operations, AaveDcaPipelineOperationStep.WITHDRAW)
+    assert pending_broadcast_operation is not None
+    assert pending_broadcast_operation.transaction_hash == WITHDRAWAL_BROADCAST.transaction_hash
+
+
+def _suspend_on_aave_shortfall(suspension_detail: str) -> tuple[AaveDcaPipelineRecoveryService, AaveDcaOrder, AaveDcaStrategy]:
+    database_session = build_aave_dca_database_session()
+    dca_strategy = _persist_strategy(database_session)
+    dca_order = _persist_order(database_session, dca_strategy, AaveDcaOrderStatus.AWAITING_WITHDRAW)
+    recovery_service = AaveDcaPipelineRecoveryService(database_session, AaveDcaOrderDao(database_session))
+    with patch("src.core.aavedca.aave_dca_pipeline_recovery_service.publish_dca_order_telegram_message"):
+        recovery_service.suspend_order(dca_order, dca_strategy, "INSUFFICIENT_AAVE_SUPPLY_BALANCE", suspension_detail)
+    return recovery_service, dca_order, dca_strategy
+
+
+def test_suspended_order_telegram_body_shows_the_detail_under_the_reason() -> None:
+    _, dca_order, dca_strategy = _suspend_on_aave_shortfall(AAVE_SHORTFALL_DETAIL)
+
+    telegram_body: str = build_dca_order_telegram_body(dca_order, dca_strategy)
+
+    assert "<code>INSUFFICIENT_AAVE_SUPPLY_BALANCE</code>" in telegram_body
+    assert f"↳ <code>{AAVE_SHORTFALL_DETAIL}</code>" in telegram_body
+
+
+def test_suspension_detail_equal_to_the_reason_is_not_repeated() -> None:
+    _, dca_order, _ = _suspend_on_aave_shortfall("INSUFFICIENT_AAVE_SUPPLY_BALANCE")
+
+    assert read_pipeline_suspension_detail(dca_order.pipeline_operations) is None
+
+
+def test_reset_of_the_recovery_state_clears_the_suspension_detail() -> None:
+    recovery_service, dca_order, _ = _suspend_on_aave_shortfall(AAVE_SHORTFALL_DETAIL)
+
+    recovery_service.reset_pipeline_recovery_state(dca_order)
+
+    assert dca_order.suspension_reason is None
+    assert read_pipeline_suspension_detail(dca_order.pipeline_operations) is None

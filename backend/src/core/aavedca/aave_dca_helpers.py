@@ -123,6 +123,19 @@ def serialize_pipeline_operations(
     return pipeline_operations.model_dump(mode="json")
 
 
+def read_pipeline_suspension_detail(raw_pipeline_operations: Optional[dict[str, object]]) -> Optional[str]:
+    return deserialize_pipeline_operations(raw_pipeline_operations).suspension_detail
+
+
+def write_pipeline_suspension_detail(
+        existing_pipeline_operations: Optional[dict[str, object]],
+        suspension_detail: Optional[str],
+) -> dict[str, object]:
+    pipeline_operations_container = deserialize_pipeline_operations(existing_pipeline_operations)
+    updated_container = pipeline_operations_container.model_copy(update={"suspension_detail": suspension_detail})
+    return serialize_pipeline_operations(updated_container)
+
+
 def append_pipeline_operation(
         existing_pipeline_operations: Optional[dict[str, object]],
         pipeline_operation: AaveDcaPipelineOperation,

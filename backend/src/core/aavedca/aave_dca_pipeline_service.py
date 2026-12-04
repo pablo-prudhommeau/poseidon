@@ -4,8 +4,11 @@ import asyncio
 import html
 from typing import NoReturn, Optional
 
+import aiohttp
+import httpx
 from pydantic import ValidationError
 from sqlalchemy.orm import Session
+from web3.exceptions import ProviderConnectionError, RequestTimedOut
 
 from src.cache.cache_invalidator import cache_invalidator
 from src.cache.cache_realm import CacheRealm
@@ -66,6 +69,15 @@ from src.persistence.dao.aave_dca_strategy_dao import AaveDcaStrategyDao
 from src.persistence.models import AaveDcaOrder, AaveDcaStrategy
 
 logger = get_application_logger(__name__)
+
+TRANSIENT_PREFLIGHT_NETWORK_EXCEPTIONS: tuple[type[BaseException], ...] = (
+    TimeoutError,
+    ConnectionError,
+    aiohttp.ClientError,
+    httpx.TransportError,
+    ProviderConnectionError,
+    RequestTimedOut,
+)
 
 
 class AaveDcaPipelineService:
@@ -792,14 +804,19 @@ class AaveDcaPipelineService:
                     and find_pending_broadcast_operation(dca_order.pipeline_operations, current_pipeline_step) is not None
             )
 
-            await self.preflight_service.run_live_pipeline_preflight(
-                dca_order=dca_order,
-                dca_strategy=dca_strategy,
-                blockchain=blockchain,
-                amount_in_base_units=amount_in_base_units,
-                order_status=current_order_status,
-                has_pending_broadcast=has_pending_broadcast,
-            )
+            try:
+                await self.preflight_service.run_live_pipeline_preflight(
+                    dca_order=dca_order,
+                    dca_strategy=dca_strategy,
+                    blockchain=blockchain,
+                    amount_in_base_units=amount_in_base_units,
+                    order_status=current_order_status,
+                    has_pending_broadcast=has_pending_broadcast,
+                )
+            except TRANSIENT_PREFLIGHT_NETWORK_EXCEPTIONS as preflight_network_error:
+                raise AaveDcaTransientPipelineError(
+                    f"Live pipeline preflight could not read balances: {type(preflight_network_error).__name__}: {preflight_network_error}"
+                ) from preflight_network_error
 
             if current_order_status == AaveDcaOrderStatus.AWAITING_WITHDRAW:
                 await self._execute_withdraw_step(dca_order, dca_strategy, blockchain, amount_in_base_units)
@@ -841,12 +858,17 @@ class AaveDcaPipelineService:
                 self._publish_order_telegram_message(dca_order, dca_strategy)
 
         except AaveDcaBlockingPipelineError as blocking_error:
-            self.recovery_service.suspend_order(dca_order, dca_strategy, blocking_error.reason)
+            self.recovery_service.suspend_order(dca_order, dca_strategy, blocking_error.reason, str(blocking_error))
         except AaveDcaTransientPipelineError as transient_error:
             try:
                 self.recovery_service.schedule_transient_retry_with_strategy(dca_order, dca_strategy, str(transient_error))
             except AaveDcaBlockingPipelineError as max_retries_error:
-                self.recovery_service.suspend_order(dca_order, dca_strategy, max_retries_error.reason)
+                self.recovery_service.suspend_order(
+                    dca_order,
+                    dca_strategy,
+                    transient_error.reason or max_retries_error.reason,
+                    f"{transient_error} (still failing after {settings.AAVE_DCA_PIPELINE_MAX_RETRY_ATTEMPTS} retries)",
+                )
         except LifiQuoteUnavailableError as quote_unavailable_error:
             logger.warning(
                 "[AAVEDCA][PIPELINE][SWAP][LIFI] No LI.FI route for order_id=%s status=%s source_amount_base_units=%s message=%s",
@@ -859,6 +881,7 @@ class AaveDcaPipelineService:
                 dca_order,
                 dca_strategy,
                 AaveDcaPipelinePreflightFailureReason.LIFI_QUOTE_INVALID.value,
+                f"No LI.FI route: {quote_unavailable_error.response_message or quote_unavailable_error}",
             )
         except (ValidationError, LifiRouteNormalizationError, ValueError) as integration_error:
             logger.warning(
@@ -871,6 +894,7 @@ class AaveDcaPipelineService:
                 dca_order,
                 dca_strategy,
                 AaveDcaPipelinePreflightFailureReason.LIFI_QUOTE_INVALID.value,
+                f"LI.FI integration failure: {type(integration_error).__name__}: {integration_error}",
             )
         except Exception as unexpected_error:
             logger.exception(
@@ -882,4 +906,5 @@ class AaveDcaPipelineService:
                 dca_order,
                 dca_strategy,
                 AaveDcaPipelinePreflightFailureReason.ONCHAIN_EXECUTION_FAILED.value,
+                f"Unexpected pipeline failure: {type(unexpected_error).__name__}: {unexpected_error}",
             )

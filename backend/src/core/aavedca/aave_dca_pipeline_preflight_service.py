@@ -9,6 +9,7 @@ from src.core.aavedca.aave_dca_structures import (
     AaveDcaOrderStatus,
     AaveDcaPipelinePreflightFailureReason,
     AaveDcaPipelinePreflightResult,
+    AaveDcaTransientPipelineError,
 )
 from src.core.structures.structures import BlockchainNetwork
 from src.integrations.aave.aave_executor import AaveExecutor
@@ -16,6 +17,45 @@ from src.logging.logger import get_application_logger
 from src.persistence.models import AaveDcaOrder, AaveDcaStrategy
 
 logger = get_application_logger(__name__)
+
+TRANSIENT_PREFLIGHT_FAILURE_REASONS: frozenset[AaveDcaPipelinePreflightFailureReason] = frozenset(
+    {
+        AaveDcaPipelinePreflightFailureReason.INSUFFICIENT_AAVE_SUPPLY_BALANCE,
+        AaveDcaPipelinePreflightFailureReason.INSUFFICIENT_WALLET_SOURCE_BALANCE,
+        AaveDcaPipelinePreflightFailureReason.INSUFFICIENT_NATIVE_GAS_BALANCE,
+    }
+)
+
+
+def describe_preflight_failure(
+        preflight_result: AaveDcaPipelinePreflightResult,
+        source_asset_symbol: str,
+        source_asset_decimals: int,
+        minimum_native_gas_reserve_avax: float,
+) -> str:
+    required_balance: float = preflight_result.required_execution_amount_base_units / float(10 ** source_asset_decimals)
+    failure_reason = preflight_result.failure_reason
+    if failure_reason == AaveDcaPipelinePreflightFailureReason.INSUFFICIENT_AAVE_SUPPLY_BALANCE:
+        aave_supply_balance: float = preflight_result.aave_supply_balance or 0.0
+        return (
+            f"Aave {source_asset_symbol} balance {aave_supply_balance:.6f} is below the order amount "
+            f"{required_balance:.6f} (missing {required_balance - aave_supply_balance:.6f})"
+        )
+    if failure_reason == AaveDcaPipelinePreflightFailureReason.INSUFFICIENT_WALLET_SOURCE_BALANCE:
+        wallet_source_balance: float = preflight_result.wallet_source_balance or 0.0
+        return (
+            f"Wallet {source_asset_symbol} balance {wallet_source_balance:.6f} is below the order amount "
+            f"{required_balance:.6f} (missing {required_balance - wallet_source_balance:.6f})"
+        )
+    if failure_reason == AaveDcaPipelinePreflightFailureReason.INSUFFICIENT_NATIVE_GAS_BALANCE:
+        native_gas_balance_avax: float = preflight_result.native_gas_balance_avax or 0.0
+        return (
+            f"Wallet AVAX balance {native_gas_balance_avax:.6f} is below the gas reserve "
+            f"{minimum_native_gas_reserve_avax:.6f}"
+        )
+    if failure_reason == AaveDcaPipelinePreflightFailureReason.INVALID_EXECUTION_AMOUNT:
+        return f"Order amount {preflight_result.required_execution_amount_base_units} base units is not positive"
+    return f"Live pipeline preflight failed: {failure_reason.value if failure_reason is not None else 'UNKNOWN'}"
 
 
 class AaveDcaPipelinePreflightService:
@@ -140,10 +180,15 @@ class AaveDcaPipelinePreflightService:
             preflight_result.required_execution_amount_base_units,
             settings.AAVE_DCA_MINIMUM_NATIVE_GAS_RESERVE_AVAX,
         )
-        raise AaveDcaBlockingPipelineError(
-            failure_reason,
-            f"Live pipeline preflight failed for order {dca_order.id}: {failure_reason}",
+        failure_detail: str = describe_preflight_failure(
+            preflight_result=preflight_result,
+            source_asset_symbol=dca_strategy.source_asset_symbol,
+            source_asset_decimals=dca_strategy.source_asset_decimals,
+            minimum_native_gas_reserve_avax=settings.AAVE_DCA_MINIMUM_NATIVE_GAS_RESERVE_AVAX,
         )
+        if preflight_result.failure_reason in TRANSIENT_PREFLIGHT_FAILURE_REASONS:
+            raise AaveDcaTransientPipelineError(failure_detail, reason=failure_reason)
+        raise AaveDcaBlockingPipelineError(failure_reason, failure_detail)
 
     async def poll_target_asset_balance_after_swap(
             self,

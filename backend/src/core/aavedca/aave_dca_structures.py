@@ -80,7 +80,9 @@ class AaveDcaPipelineOnchainFailureRetryPolicy(Enum):
 
 
 class AaveDcaTransientPipelineError(RuntimeError):
-    pass
+    def __init__(self, message: str = "", reason: Optional[str] = None) -> None:
+        self.reason = reason
+        super().__init__(message)
 
 
 class AaveDcaBlockingPipelineError(RuntimeError):
@@ -177,6 +179,7 @@ class AaveDcaOrderPipelineOperations(BaseModel):
     initialized_at: Optional[str] = None
     last_updated_at: Optional[str] = None
     pipeline_operations: List[AaveDcaPipelineOperation]
+    suspension_detail: Optional[str] = None
 
 
 class AaveDcaBacktestSeriesPoint(BaseModel):

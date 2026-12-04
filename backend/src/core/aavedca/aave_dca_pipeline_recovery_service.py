@@ -10,7 +10,9 @@ from src.configuration.config import settings
 from src.core.aavedca.aave_dca_helpers import (
     classify_aave_dca_pipeline_onchain_failure,
     find_pending_broadcast_operation,
+    read_pipeline_suspension_detail,
     replace_broadcast_or_append_pipeline_operation,
+    write_pipeline_suspension_detail,
 )
 from src.core.aavedca.aave_dca_notification_service import publish_dca_order_telegram_message
 from src.core.aavedca.aave_dca_structures import (
@@ -49,6 +51,8 @@ class AaveDcaPipelineRecoveryService:
         dca_order.pipeline_attempt_count = 0
         dca_order.next_attempt_at = None
         dca_order.suspension_reason = None
+        if read_pipeline_suspension_detail(dca_order.pipeline_operations) is not None:
+            dca_order.pipeline_operations = write_pipeline_suspension_detail(dca_order.pipeline_operations, None)
 
     def record_pipeline_operation(
             self,
@@ -222,17 +226,26 @@ class AaveDcaPipelineRecoveryService:
             dca_order: AaveDcaOrder,
             dca_strategy: AaveDcaStrategy,
             suspension_reason: str,
+            suspension_detail: Optional[str] = None,
     ) -> None:
+        effective_suspension_detail: Optional[str] = (
+            suspension_detail if suspension_detail and suspension_detail != suspension_reason else None
+        )
         dca_order.suspension_reason = suspension_reason
         dca_order.next_attempt_at = None
+        dca_order.pipeline_operations = write_pipeline_suspension_detail(
+            dca_order.pipeline_operations,
+            effective_suspension_detail,
+        )
         self.dca_order_dao.save(dca_order)
         self.database_session.commit()
         cache_invalidator.mark_dirty(CacheRealm.AAVE_DCA_STRATEGIES)
         logger.warning(
-            "[AAVEDCA][RECOVERY][SUSPEND] Order_id=%s suspended at status=%s reason=%s",
+            "[AAVEDCA][RECOVERY][SUSPEND] Order_id=%s suspended at status=%s reason=%s detail=%s",
             dca_order.id,
             dca_order.order_status,
             suspension_reason,
+            effective_suspension_detail,
         )
         publish_dca_order_telegram_message(
             dca_order=dca_order,
