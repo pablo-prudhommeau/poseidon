@@ -53,6 +53,9 @@ RUN groupadd --system poseidon \
     && chmod +x /app/deploy/entrypoint.sh \
     && chown -R poseidon:poseidon /app/backend /app/deploy /app/data /app/db /home/poseidon
 
+ARG POSEIDON_VERSION=dev
+ENV POSEIDON_VERSION=$POSEIDON_VERSION
+
 EXPOSE 80
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=600s --retries=5 CMD curl -fsS http://127.0.0.1/api/health || exit 1

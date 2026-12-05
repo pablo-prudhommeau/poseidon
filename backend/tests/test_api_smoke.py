@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from src.api.app import create_app
 from src.api.http.http_api import get_health_status
+from src.configuration.config import settings
 
 
 class _HealthySession:
@@ -38,3 +39,19 @@ def test_health_status_reports_degraded_when_database_is_unreachable() -> None:
 
     assert payload.status == "degraded"
     assert payload.components.database.ok is False
+
+
+def test_health_status_reports_the_release_version_of_the_image(monkeypatch) -> None:
+    monkeypatch.setattr(settings, "POSEIDON_VERSION", "1.0.0")
+
+    payload = get_health_status(database_session=_HealthySession())
+
+    assert payload.version == "1.0.0"
+
+
+def test_openapi_document_announces_the_release_version_of_the_image(monkeypatch) -> None:
+    monkeypatch.setattr(settings, "POSEIDON_VERSION", "1.0.0")
+
+    application = create_app()
+
+    assert application.openapi()["info"]["version"] == "1.0.0"

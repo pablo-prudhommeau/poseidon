@@ -30,6 +30,7 @@ from src.core.aavedca.aave_dca_structures import (
     AaveDcaStrategyNotFoundError,
     AaveDcaStrategyStatusTransitionError,
 )
+from src.configuration.config import settings
 from src.core.utils.date_utils import get_current_local_datetime
 from src.logging.logger import get_application_logger
 from src.persistence.database_session_manager import get_fastapi_database_session
@@ -53,6 +54,7 @@ def get_health_status(database_session: Session = Depends(get_fastapi_database_s
 
     return SystemHealthPayload(
         status="ok" if is_database_connected else "degraded",
+        version=settings.POSEIDON_VERSION,
         timestamp=current_timestamp,
         components=SystemHealthComponentsPayload(
             database=SystemHealthComponentPayload(ok=is_database_connected)

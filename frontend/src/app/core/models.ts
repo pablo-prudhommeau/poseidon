@@ -26,6 +26,7 @@ export interface SystemHealthComponentsPayload {
 
 export interface SystemHealthPayload {
     status: string;
+    version: string;
     timestamp: string;
     components: SystemHealthComponentsPayload;
 }

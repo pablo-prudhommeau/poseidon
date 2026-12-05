@@ -33,6 +33,8 @@ def _parse_csv_values(raw_value: str) -> list[str]:
 
 
 class Settings:
+    # Set at image build time from the release tag; "dev" outside a release image.
+    POSEIDON_VERSION: str = os.getenv("POSEIDON_VERSION", "dev")
     API_HOST: str = os.getenv("API_HOST", "0.0.0.0")
     API_PORT: int = int(os.getenv("API_PORT", "8000"))
     API_RELOAD: bool = _as_bool(os.getenv("API_RELOAD"), False)

@@ -22,6 +22,7 @@ class SystemHealthComponentsPayload(BaseModel):
 
 class SystemHealthPayload(BaseModel):
     status: str
+    version: str
     timestamp: str
     components: SystemHealthComponentsPayload
 

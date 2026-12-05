@@ -16,6 +16,7 @@ stages:
   - build
   - container_scan
   - deploy
+  - release
 
 workflow:
   rules:
@@ -167,6 +168,7 @@ docker:build:slim:
       docker build \
         --target slim \
         --build-arg BUILDKIT_INLINE_CACHE=1 \
+        --build-arg POSEIDON_VERSION="develop-$CI_COMMIT_SHORT_SHA" \
         --cache-from "$POSEIDON_IMAGE:develop" \
         -t "$POSEIDON_IMAGE:$IMAGE_TAG" \
         -t "$POSEIDON_IMAGE:develop" \
@@ -185,6 +187,7 @@ docker:build:full:
       docker build \
         --target full \
         --build-arg BUILDKIT_INLINE_CACHE=1 \
+        --build-arg POSEIDON_VERSION="$RELEASE_TAG" \
         --cache-from "$POSEIDON_IMAGE:develop" \
         -t "$POSEIDON_IMAGE:$RELEASE_TAG" \
         -t "$POSEIDON_IMAGE:$CI_COMMIT_SHORT_SHA" \
@@ -236,3 +239,22 @@ continuous-delivery:integration:
     - ssh -i "$CONTINUOUS_DELIVERY_ID_RSA" -o StrictHostKeyChecking=no "$REMOTE_TARGET" "docker login -u $DOCKER_REPOSITORY_USERNAME -p $DOCKER_REPOSITORY_PASSWORD $DOCKER_REPOSITORY_HOSTNAME"
     - ssh -i "$CONTINUOUS_DELIVERY_ID_RSA" -o StrictHostKeyChecking=no "$REMOTE_TARGET" "export POSEIDON_IMAGE=$POSEIDON_IMAGE:$IMAGE_TAG && docker compose -f $CONTINUOUS_DELIVERY_DOCKER_COMPOSE_YML_PATH pull poseidon"
     - ssh -i "$CONTINUOUS_DELIVERY_ID_RSA" -o StrictHostKeyChecking=no "$REMOTE_TARGET" "export POSEIDON_IMAGE=$POSEIDON_IMAGE:$IMAGE_TAG && docker compose -f $CONTINUOUS_DELIVERY_DOCKER_COMPOSE_YML_PATH up -d --force-recreate poseidon"
+
+release:
+  image: alpine:3.20
+  stage: release
+  needs:
+    - frontend:build
+    - backend:lint
+    - backend:test
+  interruptible: false
+  variables:
+    GIT_DEPTH: "0"
+    RELEASE_VERSION: "patch"
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "develop"'
+      when: manual
+      allow_failure: true
+  script:
+    - apk add --no-cache git
+    - sh deploy/release.sh

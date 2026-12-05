@@ -90,7 +90,7 @@ def _register_enabled_telegram_handlers() -> bool:
 
 def create_app() -> FastAPI:
     initialize_application_logging()
-    application = FastAPI(title="Poseidon API")
+    application = FastAPI(title="Poseidon API", version=settings.POSEIDON_VERSION)
 
     cors_origins_environment_value = os.getenv(
         "CORS_ORIGINS",
