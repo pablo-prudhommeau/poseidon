@@ -1,0 +1,47 @@
+:host {
+    position: absolute;
+    right: -6px;
+    bottom: -10px;
+    z-index: 20;
+    pointer-events: none;
+}
+
+.connection-overlay-pill {
+    padding: 0.0625rem;
+}
+
+.connection-overlay-pill__dot {
+    width: 0.5rem;
+    height: 0.5rem;
+}
+
+.pulse-slow {
+    animation: connectionPulse 2.6s ease-in-out infinite;
+}
+
+@keyframes connectionPulse {
+    0% {
+        opacity: 0.7;
+    }
+    50% {
+        opacity: 1;
+    }
+    100% {
+        opacity: 0.7;
+    }
+}
+
+.spinner-ring {
+    border: 2px solid;
+    border-radius: 9999px;
+    border-color: currentColor transparent currentColor transparent;
+    animation: spinnerRotate 1s linear infinite;
+    opacity: 0.85;
+    pointer-events: none;
+}
+
+@keyframes spinnerRotate {
+    to {
+        transform: rotate(360deg);
+    }
+}

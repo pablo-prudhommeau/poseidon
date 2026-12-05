@@ -1,0 +1,267 @@
+default:
+  interruptible: true
+
+variables:
+  DOCKER_HOST: tcp://docker:2375/
+  DOCKER_DRIVER: overlay2
+  DOCKER_TLS_CERTDIR: ""
+  PIP_CACHE_DIR: "$CI_PROJECT_DIR/.cache/pip"
+  npm_config_cache: "$CI_PROJECT_DIR/.cache/npm"
+  POSEIDON_IMAGE: "$DOCKER_REPOSITORY_HOSTNAME/poseidon"
+  DOCKER_BUILDKIT: "1"
+
+stages:
+  - validate
+  - scan
+  - build
+  - container_scan
+  - deploy
+  - release
+
+workflow:
+  rules:
+    - if: $CI_COMMIT_TAG
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_REF_NAME
+
+.frontend_npm_cache: &frontend_npm_cache
+  key:
+    files:
+      - frontend/package-lock.json
+  paths:
+    - frontend/node_modules/
+    - .cache/npm
+
+.backend_pip_cache: &backend_pip_cache
+  key:
+    files:
+      - backend/requirements-core.txt
+  paths:
+    - .cache/pip
+
+.backend_test_pip_cache: &backend_test_pip_cache
+  key:
+    files:
+      - backend/requirements-core.txt
+      - backend/requirements-cortex.txt
+  paths:
+    - .cache/pip
+
+frontend:lint:
+  image: node:24-bullseye
+  stage: validate
+  cache:
+    <<: *frontend_npm_cache
+    policy: pull-push
+  script:
+    - cd frontend
+    - npm ci
+    - npm run lint
+
+frontend:build:
+  image: node:24-bullseye
+  stage: validate
+  needs:
+    - frontend:lint
+  cache:
+    <<: *frontend_npm_cache
+    policy: pull-push
+  script:
+    - cd frontend
+    - npm ci
+    - npm run build:prod
+  artifacts:
+    paths:
+      - frontend/dist/
+    expire_in: 1 hour
+
+backend:lint:
+  image: python:3.11-slim
+  stage: validate
+  cache:
+    <<: *backend_pip_cache
+  script:
+    - python -m pip install --upgrade pip
+    - pip install -r backend/requirements-core.txt ruff
+    - ruff check backend/src backend/tests
+
+backend:test:
+  image: python:3.11-slim
+  stage: validate
+  cache:
+    <<: *backend_test_pip_cache
+  script:
+    - python -m pip install --upgrade pip
+    - pip install -r backend/requirements-core.txt -r backend/requirements-cortex.txt pytest
+    - export PYTHONPATH="$CI_PROJECT_DIR/backend"
+    - pytest backend/tests
+
+sonarqube-check:
+  image: sonarsource/sonar-scanner-cli:latest
+  stage: scan
+  variables:
+    SONAR_USER_HOME: "${CI_PROJECT_DIR}/.sonar"
+    GIT_DEPTH: "0"
+  cache:
+    key: "${CI_JOB_NAME}"
+    paths:
+      - .sonar/cache
+  script:
+    - sonar-scanner -Dsonar.projectKey="$SONAR_PROJECT_KEY"
+  allow_failure: true
+  rules:
+    - if: '$CI_COMMIT_REF_NAME == "develop" || $CI_COMMIT_BRANCH == "develop"'
+    - if: '$CI_COMMIT_TAG =~ /^\d+\.\d+\.\d+$/'
+
+frontend:dependency-audit:
+  image: node:24-bullseye
+  stage: scan
+  needs:
+    - frontend:build
+  cache:
+    <<: *frontend_npm_cache
+    policy: pull
+  script:
+    - cd frontend
+    - npm ci
+    - npm audit --audit-level=high --omit=dev
+  allow_failure: true
+
+backend:dependency-audit:
+  image: python:3.11-slim
+  stage: scan
+  cache:
+    <<: *backend_pip_cache
+  script:
+    - python -m pip install --upgrade pip
+    - pip install -r backend/requirements-core.txt pip-audit
+    - pip-audit -r backend/requirements-core.txt
+  allow_failure: true
+
+.docker_build_template:
+  image: docker:20.10.23
+  services:
+    - name: docker:20.10.23-dind
+      alias: docker
+      variables:
+        HEALTHCHECK_TCP_PORT: "2375"
+      command:
+        - "--host=tcp://0.0.0.0:2375"
+        - "--tls=false"
+  stage: build
+  needs:
+    - frontend:build
+    - backend:lint
+    - backend:test
+  before_script:
+    - until docker info >/dev/null 2>&1; do echo "Waiting for Docker daemon..."; sleep 2; done
+    - docker login -u "$DOCKER_REPOSITORY_USERNAME" -p "$DOCKER_REPOSITORY_PASSWORD" "$DOCKER_REPOSITORY_HOSTNAME"
+    - docker pull "$POSEIDON_IMAGE:develop" || true
+
+docker:build:slim:
+  extends: .docker_build_template
+  rules:
+    - if: '$CI_COMMIT_REF_NAME == "develop" || $CI_COMMIT_BRANCH == "develop"'
+  script:
+    - export IMAGE_TAG="$CI_COMMIT_SHORT_SHA"
+    - |
+      docker build \
+        --target slim \
+        --build-arg BUILDKIT_INLINE_CACHE=1 \
+        --build-arg POSEIDON_VERSION="develop-$CI_COMMIT_SHORT_SHA" \
+        --cache-from "$POSEIDON_IMAGE:develop" \
+        -t "$POSEIDON_IMAGE:$IMAGE_TAG" \
+        -t "$POSEIDON_IMAGE:develop" \
+        .
+    - docker images "$POSEIDON_IMAGE:$IMAGE_TAG" --format "Image {{.Repository}}:{{.Tag}} size={{.Size}}"
+    - docker push "$POSEIDON_IMAGE:$IMAGE_TAG"
+    - docker push "$POSEIDON_IMAGE:develop"
+
+docker:build:full:
+  extends: .docker_build_template
+  rules:
+    - if: '$CI_COMMIT_TAG =~ /^\d+\.\d+\.\d+$/'
+  script:
+    - export RELEASE_TAG="$CI_COMMIT_TAG"
+    - |
+      docker build \
+        --target full \
+        --build-arg BUILDKIT_INLINE_CACHE=1 \
+        --build-arg POSEIDON_VERSION="$RELEASE_TAG" \
+        --cache-from "$POSEIDON_IMAGE:develop" \
+        -t "$POSEIDON_IMAGE:$RELEASE_TAG" \
+        -t "$POSEIDON_IMAGE:$CI_COMMIT_SHORT_SHA" \
+        .
+    - docker images "$POSEIDON_IMAGE:$RELEASE_TAG" --format "Image {{.Repository}}:{{.Tag}} size={{.Size}}"
+    - docker push "$POSEIDON_IMAGE:$RELEASE_TAG"
+    - docker push "$POSEIDON_IMAGE:$CI_COMMIT_SHORT_SHA"
+
+container:scan:slim:
+  image:
+    name: aquasec/trivy:latest
+    entrypoint: [""]
+  stage: container_scan
+  needs:
+    - docker:build:slim
+  rules:
+    - if: '$CI_COMMIT_REF_NAME == "develop" || $CI_COMMIT_BRANCH == "develop"'
+  script:
+    - trivy image --username "$DOCKER_REPOSITORY_USERNAME" --password "$DOCKER_REPOSITORY_PASSWORD" --severity HIGH,CRITICAL --ignore-unfixed "$POSEIDON_IMAGE:$CI_COMMIT_SHORT_SHA"
+  allow_failure: true
+
+container:scan:full:
+  image:
+    name: aquasec/trivy:latest
+    entrypoint: [""]
+  stage: container_scan
+  needs:
+    - docker:build:full
+  rules:
+    - if: '$CI_COMMIT_TAG =~ /^\d+\.\d+\.\d+$/'
+  script:
+    - trivy image --username "$DOCKER_REPOSITORY_USERNAME" --password "$DOCKER_REPOSITORY_PASSWORD" --severity HIGH,CRITICAL --ignore-unfixed "$POSEIDON_IMAGE:$CI_COMMIT_TAG"
+  allow_failure: true
+
+continuous-delivery:integration:
+  image: alpine:3.21
+  stage: deploy
+  needs:
+    - docker:build:slim
+  environment:
+    name: integration
+  rules:
+    - if: '$CI_COMMIT_REF_NAME == "develop" || $CI_COMMIT_BRANCH == "develop"'
+  script:
+    - chmod 600 "$CONTINUOUS_DELIVERY_ID_RSA"
+    - apk add --no-cache openssh-client
+    - export REMOTE_TARGET="$CONTINUOUS_DELIVERY_SERVER_USER@$CONTINUOUS_DELIVERY_SERVER_ADDRESS"
+    - export IMAGE_TAG="$CI_COMMIT_SHORT_SHA"
+    - ssh -i "$CONTINUOUS_DELIVERY_ID_RSA" -o StrictHostKeyChecking=no "$REMOTE_TARGET" "docker login -u $DOCKER_REPOSITORY_USERNAME -p $DOCKER_REPOSITORY_PASSWORD $DOCKER_REPOSITORY_HOSTNAME"
+    - ssh -i "$CONTINUOUS_DELIVERY_ID_RSA" -o StrictHostKeyChecking=no "$REMOTE_TARGET" "export POSEIDON_IMAGE=$POSEIDON_IMAGE:$IMAGE_TAG && docker compose -f $CONTINUOUS_DELIVERY_DOCKER_COMPOSE_YML_PATH pull poseidon"
+    - ssh -i "$CONTINUOUS_DELIVERY_ID_RSA" -o StrictHostKeyChecking=no "$REMOTE_TARGET" "export POSEIDON_IMAGE=$POSEIDON_IMAGE:$IMAGE_TAG && docker compose -f $CONTINUOUS_DELIVERY_DOCKER_COMPOSE_YML_PATH up -d --force-recreate poseidon"
+
+release:
+  image: alpine:3.20
+  stage: release
+  needs:
+    - frontend:build
+    - backend:lint
+    - backend:test
+  interruptible: false
+  inputs:
+    version:
+      description: "Semantic version part to increment from the latest release tag"
+      default: patch
+      options:
+        - patch
+        - minor
+        - major
+  variables:
+    GIT_DEPTH: "0"
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "develop"'
+      when: manual
+      allow_failure: true
+  script:
+    - apk add --no-cache git
+    - RELEASE_VERSION="${{ job.inputs.version }}" sh deploy/release.sh

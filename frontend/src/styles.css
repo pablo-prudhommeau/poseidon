@@ -1,0 +1,1213 @@
+@config "../tailwind.config.ts";
+@import 'tailwindcss';
+@import '@fortawesome/fontawesome-free/css/all.css';
+
+@plugin "tailwindcss-primeui";
+
+:root {
+    --tick-positive: #34d399;
+    --tick-negative: #fb7185;
+}
+
+@keyframes lastPriceArrowRise {
+    0% {
+        opacity: 0;
+        transform: translate3d(0, 10px, 0) scale(0.9);
+    }
+    22% {
+        opacity: 1;
+        transform: translate3d(0, 0, 0) scale(1);
+    }
+    100% {
+        opacity: 0;
+        transform: translate3d(0, -14px, 0) scale(0.96);
+    }
+}
+
+@keyframes lastPriceArrowFall {
+    0% {
+        opacity: 0;
+        transform: translate3d(0, -10px, 0) scale(0.9);
+    }
+    22% {
+        opacity: 1;
+        transform: translate3d(0, 0, 0) scale(1);
+    }
+    100% {
+        opacity: 0;
+        transform: translate3d(0, 14px, 0) scale(0.96);
+    }
+}
+
+@keyframes lastPriceRipplePulse {
+    0% {
+        opacity: 0;
+        transform: scaleX(0.92) scaleY(0.92);
+    }
+    25% {
+        opacity: 0.42;
+        transform: scaleX(1.02) scaleY(1.04);
+    }
+    68% {
+        opacity: 0.2;
+        transform: scaleX(1.08) scaleY(1.14);
+    }
+    100% {
+        opacity: 0;
+        transform: scaleX(1.14) scaleY(1.2);
+    }
+}
+
+@keyframes poseidonPillShimmer {
+    0% {
+        background-position: -200% 0;
+    }
+    100% {
+        background-position: 200% 0;
+    }
+}
+
+@keyframes deltaArrowRise {
+    0% {
+        opacity: 0;
+        transform: translate3d(0, 8px, 0) scale(0.9);
+    }
+    24% {
+        opacity: 1;
+        transform: translate3d(0, 0, 0) scale(1);
+    }
+    100% {
+        opacity: 0;
+        transform: translate3d(0, -12px, 0) scale(0.96);
+    }
+}
+
+@keyframes deltaArrowFall {
+    0% {
+        opacity: 0;
+        transform: translate3d(0, -8px, 0) scale(0.9);
+    }
+    24% {
+        opacity: 1;
+        transform: translate3d(0, 0, 0) scale(1);
+    }
+    100% {
+        opacity: 0;
+        transform: translate3d(0, 12px, 0) scale(0.96);
+    }
+}
+
+.last-price-static {
+    display: inline-flex;
+    width: 100%;
+    justify-content: flex-end;
+    white-space: nowrap;
+}
+
+.last-price-tick {
+    display: inline-flex;
+    position: relative;
+    width: 100%;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 0.35rem;
+    white-space: nowrap;
+    padding: 0 0.1rem;
+    overflow: visible;
+}
+
+.last-price-value {
+    position: relative;
+    z-index: 2;
+}
+
+.last-price-arrow {
+    position: relative;
+    z-index: 2;
+    font-size: 0.76rem;
+    line-height: 1;
+    font-weight: 700;
+    animation-duration: 1450ms;
+    animation-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+    animation-fill-mode: both;
+    pointer-events: none;
+}
+
+.last-price-ripple {
+    position: absolute;
+    inset: -0.16rem -0.35rem;
+    border-radius: 0.38rem;
+    z-index: 1;
+    animation: lastPriceRipplePulse 1700ms cubic-bezier(0.16, 1, 0.3, 1) both;
+    pointer-events: none;
+}
+
+.last-price-tick-up {
+    color: var(--tick-positive);
+}
+
+.last-price-tick-up .last-price-arrow {
+    color: var(--tick-positive);
+    animation-name: lastPriceArrowRise;
+}
+
+.last-price-tick-up .last-price-ripple {
+    background: radial-gradient(
+        ellipse at center,
+        rgba(52, 211, 153, 0.28) 0%,
+        rgba(52, 211, 153, 0.06) 58%,
+        rgba(52, 211, 153, 0) 100%
+    );
+}
+
+.last-price-tick-down {
+    color: var(--tick-negative);
+}
+
+.last-price-tick-down .last-price-arrow {
+    color: var(--tick-negative);
+    animation-name: lastPriceArrowFall;
+}
+
+.last-price-tick-down .last-price-ripple {
+    background: radial-gradient(
+        ellipse at center,
+        rgba(251, 113, 133, 0.28) 0%,
+        rgba(251, 113, 133, 0.06) 58%,
+        rgba(251, 113, 133, 0) 100%
+    );
+}
+
+.delta-static {
+    display: inline-flex;
+    width: 100%;
+    justify-content: flex-end;
+    white-space: nowrap;
+}
+
+.delta-tick {
+    display: inline-flex;
+    width: 100%;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 0.28rem;
+    white-space: nowrap;
+}
+
+.delta-arrow {
+    font-size: 0.68rem;
+    line-height: 1;
+    font-weight: 700;
+    pointer-events: none;
+    animation-duration: 1350ms;
+    animation-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+    animation-fill-mode: both;
+}
+
+.delta-tick-up {
+    color: var(--tick-positive);
+}
+
+.delta-tick-up .delta-arrow {
+    color: var(--tick-positive);
+    animation-name: deltaArrowRise;
+}
+
+.delta-tick-down {
+    color: var(--tick-negative);
+}
+
+.delta-tick-down .delta-arrow {
+    color: var(--tick-negative);
+    animation-name: deltaArrowFall;
+}
+
+.poseidon-grid-pill {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0.24rem 0.51rem;
+    border-radius: 0.25rem;
+    font-size: 0.719rem;
+    font-weight: 700;
+    letter-spacing: 0.025em;
+    line-height: 1.2;
+    white-space: nowrap;
+    color: #f8fafc;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.poseidon-grid-pill--info {
+    background-color: #2563eb;
+    border-color: rgba(37, 99, 235, 0.55);
+}
+
+.poseidon-grid-pill--warn {
+    background-color: #ca8a04;
+    color: #0f172a;
+    border-color: rgba(15, 23, 42, 0.12);
+    font-weight: 800;
+}
+
+.poseidon-grid-pill--closing-positive {
+    background: linear-gradient(90deg, #0d9488, #5eead4, #0d9488);
+    background-size: 200% 100%;
+    color: #0f172a !important;
+    border-color: rgba(255, 255, 255, 0.4) !important;
+    animation: poseidonPillShimmer 1.5s infinite linear;
+    text-shadow: none;
+    box-shadow: 0 0 12px rgba(45, 212, 191, 0.4);
+}
+
+.poseidon-grid-pill--closing-negative {
+    background: linear-gradient(90deg, #94a3b8, #f8fafc, #94a3b8);
+    background-size: 200% 100%;
+    color: #0f172a !important;
+    border-color: rgba(255, 255, 255, 0.5) !important;
+    animation: poseidonPillShimmer 1.5s infinite linear;
+    text-shadow: none;
+    box-shadow: 0 0 10px rgba(255, 255, 255, 0.2);
+}
+
+.poseidon-grid-pill--danger {
+    background-color: #ef4444;
+    border-color: rgba(239, 68, 68, 0.55);
+}
+
+.poseidon-grid-pill--neutral {
+    background-color: #64748b;
+    border-color: rgba(100, 116, 139, 0.6);
+}
+
+.poseidon-grid-pill--closed {
+    background-color: #334155;
+    color: #f8fafc;
+    border: none;
+    font-weight: 800;
+}
+
+.poseidon-grid-pill--buy {
+    background-color: #059669;
+    border-color: rgba(5, 150, 105, 0.55);
+}
+
+.poseidon-grid-pill--sell {
+    background-color: #4f46e5;
+    border-color: rgba(79, 70, 229, 0.55);
+}
+
+.poseidon-detail-table {
+    border: 1px solid rgba(255, 255, 255, 0.06);
+    border-radius: 0.55rem;
+    padding: 0.15rem;
+}
+
+.poseidon-detail-row {
+    display: grid;
+    grid-template-columns: max-content minmax(0.75rem, 1fr) minmax(0, max-content);
+    align-items: center;
+    column-gap: 0.45rem;
+    padding: 0.3rem 0.4rem;
+    border-radius: 0.45rem;
+}
+
+.poseidon-detail-row:nth-child(odd) {
+    background: rgba(255, 255, 255, 0.025);
+}
+
+.poseidon-detail-row:nth-child(even) {
+    background: rgba(0, 0, 0, 0.06);
+}
+
+.poseidon-detail-row > .poseidon-detail-label {
+    grid-column: 1;
+    min-width: 0;
+}
+
+.poseidon-detail-row > :not(.poseidon-detail-label) {
+    grid-column: 3;
+    justify-self: start;
+    min-width: 0;
+}
+
+.poseidon-detail-row::after {
+    content: '';
+    grid-column: 2;
+    grid-row: 1;
+    height: 1px;
+    align-self: center;
+    background-image: radial-gradient(circle, rgba(148, 163, 184, 0.32) 0.5px, transparent 0.55px);
+    background-size: 3.5px 1px;
+    background-repeat: repeat-x;
+    background-position: center;
+    -webkit-mask-image: linear-gradient(
+        to right,
+        rgba(0, 0, 0, 0.45) 0%,
+        rgba(0, 0, 0, 0.75) 22%,
+        #000 42%,
+        #000 58%,
+        rgba(0, 0, 0, 0.75) 78%,
+        rgba(0, 0, 0, 0.45) 100%
+    );
+    mask-image: linear-gradient(
+        to right,
+        rgba(0, 0, 0, 0.45) 0%,
+        rgba(0, 0, 0, 0.75) 22%,
+        #000 42%,
+        #000 58%,
+        rgba(0, 0, 0, 0.75) 78%,
+        rgba(0, 0, 0, 0.45) 100%
+    );
+    transform: translateY(0.12em);
+    pointer-events: none;
+}
+
+.poseidon-detail-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: rgb(148 163 184);
+    font-size: 0.6875rem;
+    font-weight: 700;
+    text-transform: uppercase;
+}
+
+.poseidon-detail-label > i {
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    width: 0.7rem;
+    font-size: 0.55rem;
+    color: rgb(100 116 139);
+}
+
+.poseidon-detail-value {
+    color: rgb(226 232 240);
+    font-size: 0.75rem;
+    font-weight: 700;
+    text-align: left;
+    min-width: 0;
+}
+
+.poseidon-detail-inline-value {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    color: rgb(226 232 240);
+    font-size: 0.75rem;
+    font-weight: 700;
+}
+
+.poseidon-detail-address-value {
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 0.35rem;
+    min-width: 0;
+    color: rgb(148 163 184);
+    font-size: 0.75rem;
+    line-height: 1rem;
+}
+
+.poseidon-detail-address-value > span {
+    min-width: 0;
+    line-height: 1rem;
+}
+
+.poseidon-detail-icon-btn {
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    width: 1rem;
+    height: 1rem;
+    padding: 0;
+    border-radius: 0.3rem;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    background: rgba(255, 255, 255, 0.05);
+    color: rgb(148 163 184);
+    font-size: 0.5625rem;
+    line-height: 1;
+    cursor: pointer;
+    transition:
+        color 140ms ease,
+        background 140ms ease,
+        border-color 140ms ease;
+}
+
+.poseidon-detail-icon-btn:hover {
+    color: rgb(226 232 240);
+    background: rgba(255, 255, 255, 0.1);
+    border-color: rgba(255, 255, 255, 0.18);
+}
+
+.poseidon-detail-icon-btn--copied {
+    color: rgb(52 211 153);
+    border-color: rgba(52, 211, 153, 0.35);
+    background: rgba(52, 211, 153, 0.12);
+}
+
+.poseidon-detail-icon-btn--copied:hover {
+    color: rgb(110 231 183);
+    border-color: rgba(52, 211, 153, 0.45);
+    background: rgba(52, 211, 153, 0.18);
+}
+
+@keyframes poseidon-ui-spinner-rotate {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+.poseidon-ui-spinner {
+    display: block;
+    box-sizing: border-box;
+    border-radius: 50%;
+    border: 2px solid rgba(255, 255, 255, 0.12);
+    border-top-color: currentColor;
+    border-right-color: rgba(255, 255, 255, 0.38);
+    animation: poseidon-ui-spinner-rotate 0.72s linear infinite;
+    flex-shrink: 0;
+}
+
+.poseidon-ui-spinner--dialog {
+    width: 0.84rem;
+    height: 0.84rem;
+}
+
+.poseidon-ui-spinner--grid {
+    width: 0.9rem;
+    height: 0.9rem;
+}
+
+.poseidon-ui-spinner--compact {
+    width: 0.68rem;
+    height: 0.68rem;
+    border-width: 1.5px;
+}
+
+.poseidon-grid-action-btn {
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.75rem;
+    height: 1.75rem;
+    border-radius: 0.5rem;
+    border: 1px solid transparent;
+    transition:
+        color 0.18s ease,
+        background-color 0.18s ease,
+        border-color 0.18s ease;
+}
+
+.poseidon-grid-action-btn--details {
+    border-color: rgba(168, 85, 247, 0.22);
+    background: rgba(168, 85, 247, 0.1);
+    color: rgb(192 132 252);
+}
+
+.poseidon-grid-action-btn--details:hover {
+    border-color: rgba(168, 85, 247, 0.38);
+    background: rgba(168, 85, 247, 0.18);
+    color: rgb(216 180 254);
+}
+
+.poseidon-grid-action-btn--dex {
+    border-color: rgba(59, 130, 246, 0.22);
+    background: rgba(59, 130, 246, 0.1);
+    color: rgb(96 165 250);
+}
+
+.poseidon-grid-action-btn--dex:hover {
+    border-color: rgba(59, 130, 246, 0.38);
+    background: rgba(59, 130, 246, 0.18);
+    color: rgb(147 197 253);
+}
+
+.poseidon-grid-action-btn--close {
+    appearance: none;
+}
+
+.poseidon-grid-action-btn--close-enabled {
+    cursor: pointer;
+    border-color: rgba(239, 68, 68, 0.22);
+    background: rgba(239, 68, 68, 0.1);
+    color: rgb(248 113 113);
+}
+
+.poseidon-grid-action-btn--close-enabled:hover {
+    border-color: rgba(239, 68, 68, 0.4);
+    background: rgba(239, 68, 68, 0.18);
+    color: rgb(252 165 165);
+}
+
+.poseidon-grid-action-btn--close-disabled {
+    cursor: not-allowed;
+    border-color: rgba(255, 255, 255, 0.1);
+    background: rgba(255, 255, 255, 0.04);
+    color: rgb(100 116 139);
+}
+
+.poseidon-grid-action-btn--recovery {
+    appearance: none;
+}
+
+.poseidon-grid-action-btn--recovery-enabled {
+    cursor: pointer;
+    border-color: rgba(245, 158, 11, 0.32);
+    background: rgba(245, 158, 11, 0.14);
+    color: rgb(251 191 36);
+}
+
+.poseidon-grid-action-btn--recovery-enabled:hover {
+    border-color: rgba(251, 191, 36, 0.48);
+    background: rgba(245, 158, 11, 0.24);
+    color: rgb(253 224 71);
+}
+
+.poseidon-grid-action-btn--recovery-disabled {
+    cursor: not-allowed;
+    border-color: rgba(255, 255, 255, 0.1);
+    background: rgba(255, 255, 255, 0.04);
+    color: rgb(100 116 139);
+}
+
+ag-grid-angular.poseidon-ag-grid-surface .ag-header-cell-comp-wrapper {
+    width: 100%;
+}
+
+ag-grid-angular.poseidon-ag-grid-surface .ag-header-cell.poseidon-header-align-end .ag-header-cell-comp-wrapper {
+    display: flex;
+    justify-content: flex-end;
+    width: 100%;
+}
+
+ag-grid-angular.poseidon-ag-grid-surface .ag-header-cell.poseidon-header-align-end app-icon-header-renderer {
+    display: block;
+    width: 100%;
+    max-width: 100%;
+}
+
+ag-grid-angular.poseidon-ag-grid-surface .ag-header-cell.poseidon-header-align-center .ag-header-cell-comp-wrapper {
+    display: flex;
+    justify-content: center;
+    width: 100%;
+}
+
+ag-grid-angular.poseidon-ag-grid-surface .ag-header-cell.poseidon-header-align-center app-icon-header-renderer {
+    display: block;
+    width: 100%;
+    max-width: 100%;
+}
+
+ag-grid-angular.poseidon-ag-grid-surface .ag-cell.poseidon-grid-phase-side-cell {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+}
+
+.poseidon-grid-emphasized-metric {
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+}
+
+.poseidon-grid-notional-stack {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    justify-content: center;
+    line-height: 1.12;
+    gap: 1px;
+}
+
+.poseidon-grid-delta-stack {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    justify-content: center;
+    line-height: 1.12;
+    gap: 1px;
+}
+
+.poseidon-grid-delta-usd {
+    font-size: 0.6875rem;
+    font-weight: 600;
+    opacity: 0.85;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.poseidon-grid-pill-icon {
+    display: none;
+}
+
+.poseidon-page-tabs {
+    --p-tabs-tabpanel-padding: 1.125rem;
+}
+
+.poseidon-page-tabs .p-tabpanel {
+    padding: 0;
+}
+
+.poseidon-page-tabs .p-tab {
+    --p-tabs-tab-padding: 0.7rem 0.75rem;
+    font-size: 0.9rem;
+}
+
+@media (max-width: 768px) {
+    .poseidon-grid-symbol-label {
+        display: none;
+    }
+
+    ag-grid-angular.poseidon-ag-grid-surface .ag-cell.poseidon-grid-phase-side-cell .poseidon-grid-pill-label {
+        display: none;
+    }
+
+    ag-grid-angular.poseidon-ag-grid-surface .ag-cell.poseidon-grid-phase-side-cell .poseidon-grid-pill-icon {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: 0.95rem;
+        height: 0.95rem;
+        font-size: 0.82rem;
+        line-height: 0;
+    }
+
+    ag-grid-angular.poseidon-ag-grid-surface .ag-cell.poseidon-grid-phase-side-cell .poseidon-grid-pill {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 1.65rem;
+        height: 1.65rem;
+        padding: 0;
+        min-width: 0;
+    }
+
+    ag-grid-angular.poseidon-ag-grid-surface .ag-cell.poseidon-grid-symbol-cell,
+    ag-grid-angular.poseidon-ag-grid-surface .ag-cell.poseidon-grid-symbol-cell.ag-cell-value {
+        display: flex;
+        align-items: center;
+        line-height: normal;
+    }
+
+    ag-grid-angular.poseidon-ag-grid-surface .ag-cell.poseidon-grid-symbol-cell app-symbol-chip-renderer {
+        display: contents;
+    }
+
+    ag-grid-angular.poseidon-ag-grid-surface .ag-cell.poseidon-grid-symbol-cell .inline-flex {
+        display: inline-flex;
+        align-items: center;
+        line-height: normal;
+    }
+
+    ag-grid-angular.poseidon-ag-grid-surface .ag-cell.poseidon-grid-phase-side-cell,
+    ag-grid-angular.poseidon-ag-grid-surface .ag-cell.poseidon-grid-phase-side-cell.ag-cell-value,
+    ag-grid-angular.poseidon-ag-grid-surface .ag-cell[col-id='actions'],
+    ag-grid-angular.poseidon-ag-grid-surface .ag-cell[col-id='actions'].ag-cell-value {
+        display: flex;
+        align-items: center;
+        line-height: normal;
+    }
+
+    ag-grid-angular.poseidon-ag-grid-surface .ag-cell.poseidon-grid-phase-side-cell .ag-cell-wrapper,
+    ag-grid-angular.poseidon-ag-grid-surface .ag-cell[col-id='actions'] .ag-cell-wrapper {
+        display: flex;
+        align-items: center;
+        height: 100%;
+        width: 100%;
+    }
+
+    ag-grid-angular.poseidon-ag-grid-surface .ag-cell.poseidon-grid-phase-side-cell .ag-cell-value,
+    ag-grid-angular.poseidon-ag-grid-surface .ag-cell.poseidon-grid-phase-side-cell.ag-cell-value {
+        justify-content: center;
+        width: 100%;
+    }
+
+    ag-grid-angular.poseidon-ag-grid-surface .ag-cell[col-id='actions'] .ag-cell-value,
+    ag-grid-angular.poseidon-ag-grid-surface .ag-cell[col-id='actions'].ag-cell-value {
+        justify-content: center;
+        width: 100%;
+    }
+
+    ag-grid-angular.poseidon-ag-grid-surface .ag-header-cell[col-id='deltaPercent'],
+    ag-grid-angular.poseidon-ag-grid-surface .ag-cell[col-id='deltaPercent'],
+    ag-grid-angular.poseidon-ag-grid-surface .ag-header-cell[col-id='realizedProfitAndLoss'],
+    ag-grid-angular.poseidon-ag-grid-surface .ag-cell[col-id='realizedProfitAndLoss'] {
+        padding-inline: 0.25rem;
+        text-align: center;
+    }
+
+    ag-grid-angular.poseidon-ag-grid-surface .ag-header-cell[col-id='deltaPercent'] .ag-header-cell-comp-wrapper,
+    ag-grid-angular.poseidon-ag-grid-surface
+        .ag-header-cell[col-id='realizedProfitAndLoss']
+        .ag-header-cell-comp-wrapper {
+        justify-content: center;
+    }
+
+    ag-grid-angular.poseidon-ag-grid-surface .ag-header-cell[col-id='deltaPercent'] app-icon-header-renderer .flex,
+    ag-grid-angular.poseidon-ag-grid-surface
+        .ag-header-cell[col-id='realizedProfitAndLoss']
+        app-icon-header-renderer
+        .flex {
+        justify-content: center !important;
+    }
+
+    ag-grid-angular.poseidon-ag-grid-surface .ag-cell[col-id='deltaPercent'].poseidon-grid-delta-stack-cell,
+    ag-grid-angular.poseidon-ag-grid-surface .ag-cell[col-id='realizedProfitAndLoss'].poseidon-grid-delta-stack-cell {
+        justify-content: center;
+    }
+
+    ag-grid-angular.poseidon-ag-grid-surface .ag-cell[col-id='deltaPercent'] .poseidon-grid-delta-stack,
+    ag-grid-angular.poseidon-ag-grid-surface .ag-cell[col-id='realizedProfitAndLoss'] .poseidon-grid-delta-stack {
+        align-items: flex-end;
+    }
+
+    ag-grid-angular.poseidon-ag-grid-surface .ag-cell[col-id='deltaPercent'] .poseidon-grid-delta-usd,
+    ag-grid-angular.poseidon-ag-grid-surface .ag-cell[col-id='realizedProfitAndLoss'] .poseidon-grid-delta-usd {
+        align-self: flex-end;
+        text-align: right;
+    }
+
+    .poseidon-page-tabs {
+        --p-tabs-tabpanel-padding: 0.75rem;
+    }
+
+    .poseidon-page-tabs .p-tab {
+        --p-tabs-tab-padding: 0.5rem 0.65rem;
+        font-size: 0.9rem;
+    }
+
+    ag-grid-angular.poseidon-ag-grid-surface .ag-root-wrapper {
+        border-radius: 0.5rem;
+    }
+}
+
+.poseidon-grid-notional-entry-struck {
+    text-decoration: line-through;
+    font-size: 0.75rem;
+    font-weight: 500;
+    color: rgba(148, 163, 184, 0.78);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.poseidon-grid-notional-live {
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.poseidon-grid-notional-live--positive {
+    color: rgb(52 211 153);
+}
+
+.poseidon-grid-notional-live--negative {
+    color: rgb(251 113 133);
+}
+
+.poseidon-grid-notional-live--neutral {
+    color: rgb(203 213 225);
+}
+
+ag-grid-angular.poseidon-ag-grid-surface .ag-cell.poseidon-grid-price-stack-cell {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+}
+
+ag-grid-angular.poseidon-ag-grid-surface .ag-cell.poseidon-grid-delta-stack-cell {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+}
+
+.poseidon-grid-price-stack {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    justify-content: center;
+    gap: 0;
+    line-height: 1;
+}
+
+.poseidon-grid-price-stack-main {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    min-height: 1.2rem;
+    line-height: 1.2rem;
+    white-space: nowrap;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+}
+
+.poseidon-grid-price-stack-entry-relative-percent {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    min-height: 0.95rem;
+    line-height: 0.95rem;
+    font-size: 9px;
+    font-weight: 500;
+    letter-spacing: 0.02em;
+    color: rgba(148, 163, 184, 0.82);
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+}
+
+.poseidon-grid-tx-hash-link {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace;
+    font-size: 0.7rem;
+    font-weight: 600;
+    color: rgb(125 211 252);
+    text-decoration: underline;
+    text-underline-offset: 2px;
+}
+
+.poseidon-grid-tx-hash-link:hover {
+    color: rgb(186 230 253);
+}
+
+.poseidon-grid-tx-hash-muted {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace;
+    font-size: 0.7rem;
+    font-weight: 500;
+    color: rgba(148, 163, 184, 0.88);
+}
+
+.poseidon-grid-price-stack-main--breakeven-arm {
+    color: rgb(196 181 253);
+}
+
+.poseidon-grid-price-stack-main--take-profit {
+    color: rgb(209 250 229);
+}
+
+.poseidon-grid-price-stack-main--stop-loss {
+    color: rgb(254 202 202);
+}
+
+.img-fade {
+    opacity: 0;
+    transition: opacity 0.25s ease-out;
+}
+
+.img-fade.is-loaded {
+    opacity: 1;
+}
+
+.poseidon-icon-missing {
+    display: block;
+    background: transparent;
+    border: none;
+    pointer-events: none;
+}
+
+.poseidon-icon-missing svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+}
+
+.apexcharts-canvas,
+.apexcharts-tooltip,
+.apexcharts-menu,
+.apexcharts-legend {
+    font-family:
+        Inter,
+        system-ui,
+        -apple-system,
+        Segoe UI,
+        Roboto,
+        Ubuntu,
+        Cantarell,
+        'Fira Sans',
+        'Droid Sans',
+        Helvetica,
+        Arial,
+        'Apple Color Emoji',
+        'Segoe UI Emoji',
+        'Segoe UI Symbol';
+}
+
+.apexcharts-tooltip {
+    background: #121417 !important;
+    border: 1px solid #2a2f36 !important;
+    color: #e5e7eb !important;
+}
+
+.apexcharts-menu {
+    background: #0e1114 !important;
+    border: 1px solid #2a2f36 !important;
+}
+
+.apexcharts-xaxis text,
+.apexcharts-yaxis text,
+.apexcharts-legend-text {
+    fill: #cbd5e1 !important;
+}
+.p-popover-content {
+    padding: 0 !important;
+}
+
+.trading-overview-label {
+    font-size: 9px;
+    color: rgb(100 116 139);
+    text-transform: uppercase;
+    font-weight: 900;
+    letter-spacing: 0.025em;
+}
+
+.trading-overview-label-with-icon {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+}
+
+.trading-overview-label-icon {
+    font-size: 8px;
+}
+
+.trading-overview-subtitle {
+    font-size: 10px;
+    color: rgb(100 116 139);
+    text-transform: uppercase;
+    font-weight: 700;
+    letter-spacing: 0.025em;
+}
+
+.trading-overview-title {
+    font-size: 12px;
+    text-transform: uppercase;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+}
+
+.trading-overview-card-footer {
+    margin-top: auto;
+    padding-top: 0.75rem;
+    border-top: 1px solid rgb(255 255 255 / 0.05);
+}
+
+.trading-overview-footer-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    column-gap: 0;
+    row-gap: 0.5rem;
+}
+
+.trading-overview-footer-grid--2x2 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.trading-overview-footer-grid .trading-overview-footer-cell {
+    white-space: nowrap;
+}
+
+.trading-overview-footer-grid .trading-overview-footer-value {
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.trading-overview-footer-cell {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    padding: 0 0.625rem;
+}
+
+.trading-overview-footer-cell-edge-start {
+    padding-left: 0;
+}
+
+.trading-overview-footer-cell-edge-end {
+    padding-right: 0;
+}
+
+.trading-overview-footer-cell-divider::before {
+    content: '';
+    position: absolute;
+    top: 0.125rem;
+    bottom: 0.125rem;
+    left: 0;
+    width: 1px;
+    background-color: rgb(255 255 255 / 0.05);
+}
+
+.trading-overview-footer-row-separator ~ .trading-overview-footer-cell-divider::before {
+    top: 0.375rem;
+}
+
+.trading-overview-footer-row-separator {
+    grid-column: 1 / -1;
+    margin-top: 0.25rem;
+    padding-top: 0.5rem;
+    border-top: 1px solid rgb(255 255 255 / 0.05);
+}
+
+.trading-overview-footer-cell-empty {
+    visibility: hidden;
+    pointer-events: none;
+}
+
+.trading-overview-hero-value {
+    font-size: 1.875rem;
+    font-weight: 900;
+    line-height: 1;
+    letter-spacing: -0.025em;
+    color: rgb(255 255 255);
+    font-variant-numeric: tabular-nums;
+}
+
+.trading-overview-footer-value {
+    margin-top: 0.125rem;
+    font-size: 12px;
+    font-weight: 800;
+    line-height: 1.1;
+    color: rgb(255 255 255);
+    font-variant-numeric: tabular-nums;
+    text-shadow: 0 0 10px rgb(255 255 255 / 0.22);
+}
+
+.trading-overview-footer-value[class*='text-emerald-400'] {
+    text-shadow: 0 0 10px rgb(52 211 153 / 0.35);
+}
+
+.trading-overview-footer-value[class*='text-red-400'] {
+    text-shadow: 0 0 10px rgb(248 113 113 / 0.35);
+}
+
+.trading-overview-footer-value[class*='text-cyan-200'] {
+    text-shadow: 0 0 10px rgb(103 232 249 / 0.3);
+}
+
+.trading-overview-footer-value[class*='text-cyan-100'] {
+    text-shadow: 0 0 10px rgb(207 250 254 / 0.25);
+}
+
+.trading-overview-hero-spacer {
+    height: 2.5rem;
+    margin-top: 0.75rem;
+}
+
+.trading-overview-footer-value-row {
+    display: flex;
+    align-items: baseline;
+    gap: 0.3rem;
+    min-width: 0;
+}
+
+.trading-overview-pct {
+    flex: none;
+    font-size: 10px;
+    font-weight: 700;
+    line-height: 1;
+    opacity: 0.65;
+    letter-spacing: -0.01em;
+    font-variant-numeric: tabular-nums;
+}
+
+.trading-overview-pct--fees {
+    color: rgb(255 255 255);
+    opacity: 0.55;
+    text-shadow: 0 0 10px rgb(255 255 255 / 0.22);
+}
+
+.poseidon-tooltip {
+    --p-tooltip-background: rgba(18, 20, 23, 0.98);
+    --p-tooltip-text-color: #e5e7eb;
+}
+
+.poseidon-tooltip .p-tooltip-text {
+    backdrop-filter: blur(12px);
+    border: 1px solid rgba(255, 255, 255, 0.05);
+    border-radius: 0.75rem;
+    font-size: 0.8rem;
+    font-weight: 500;
+    line-height: 1.5;
+    padding: 0.65rem 0.85rem;
+    box-shadow:
+        0 10px 25px -5px rgba(0, 0, 0, 0.5),
+        0 8px 10px -6px rgba(0, 0, 0, 0.5);
+    max-width: 280px;
+    text-align: center;
+    overflow-wrap: break-word;
+    word-break: normal;
+}
+
+.poseidon-tooltip-compact .p-tooltip-text {
+    max-width: 140px;
+}
+
+.poseidon-tooltip-roomy {
+    --p-tooltip-max-width: 550px;
+}
+
+.poseidon-tooltip-roomy .p-tooltip-text {
+    max-width: 550px;
+    text-align: left;
+}
+
+.poseidon-tooltip-roomy.poseidon-tooltip-compact {
+    --p-tooltip-max-width: 275px;
+}
+
+.poseidon-tooltip-roomy.poseidon-tooltip-compact .p-tooltip-text {
+    max-width: 275px;
+}
+
+.poseidon-tooltip-roomy-medium {
+    --p-tooltip-max-width: 400px;
+}
+
+.poseidon-tooltip-roomy-medium .p-tooltip-text {
+    max-width: 400px;
+    text-align: left;
+}
+
+.poseidon-tooltip .poseidon-tooltip-title {
+    display: inline-block;
+    font-size: 0.7rem;
+    font-weight: 900;
+    line-height: 1.2;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+}
+
+.poseidon-tooltip .p-tooltip-text .poseidon-tooltip-body {
+    font-size: 0.8rem;
+    line-height: 1.5;
+}
+
+.poseidon-tooltip .p-tooltip-text .poseidon-tooltip-label {
+    color: rgb(100 116 139);
+    font-size: inherit;
+    font-weight: inherit;
+    letter-spacing: 0.025em;
+    line-height: inherit;
+    text-transform: uppercase;
+}
+
+.poseidon-tooltip .poseidon-tooltip-muted {
+    color: rgb(100 116 139);
+    font-style: italic;
+}
+
+.poseidon-tooltip .poseidon-tooltip-rent-separator {
+    color: rgb(71 85 105);
+    font-weight: 600;
+}
+
+.shadow-chronicle-dialog .p-dialog-header-actions {
+    display: none !important;
+}
+
+.shadow-chronicle-dialog .p-dialog-content {
+    overflow: hidden !important;
+}

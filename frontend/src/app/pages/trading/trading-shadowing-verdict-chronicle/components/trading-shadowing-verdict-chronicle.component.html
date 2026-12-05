@@ -1,0 +1,69 @@
+<p-dialog [visible]="visible()" (visibleChange)="onVisibleChange($event)" (onShow)="handleDialogShow()" (onHide)="handleDialogHide()" [modal]="true" [draggable]="false" [dismissableMask]="true" appendTo="body" [breakpoints]="{ '1200px': '96vw', '768px': '98vw' }" [style]="{ width: '96rem', maxWidth: '100vw' }" styleClass="shadow-chronicle-dialog">
+    <ng-template pTemplate="header">
+        <div class="chronicle-header flex flex-col gap-3 w-full md:flex-row md:items-start md:justify-between">
+            <div class="space-y-1 p-3">
+                <div class="text-4xl font-black tracking-tight text-white chronicle-title-shimmer">Shadowing verdict chronicle</div>
+                <div class="chronicle-metric-toggles">
+                    <label class="chronicle-metric-toggle is-cortex" [class.is-active]="cortexMetricsChecked()" [class.is-mixed]="cortexMetricsMixed()" [class.is-disabled]="!cortexMetricsAvailable()">
+                        <input type="checkbox" [checked]="cortexMetricsChecked()" [disabled]="!cortexMetricsAvailable()" (change)="onCortexMetricsToggle($any($event.target).checked)" />
+                        <span class="chronicle-metric-toggle-dot" aria-hidden="true"><i class="fa fa-brain"></i></span>
+                        <span class="chronicle-metric-toggle-label">Cortex metrics</span>
+                    </label>
+                    <label class="chronicle-metric-toggle is-sma-cortex" [class.is-active]="smaCortexMetricsChecked()" [class.is-mixed]="smaCortexMetricsMixed()" [class.is-disabled]="!smaCortexMetricsAvailable()">
+                        <input type="checkbox" [checked]="smaCortexMetricsChecked()" [disabled]="!smaCortexMetricsAvailable()" (change)="onSmaCortexMetricsToggle($any($event.target).checked)" />
+                        <span class="chronicle-metric-toggle-dot" aria-hidden="true"><i class="fa fa-wave-square"></i></span>
+                        <span class="chronicle-metric-toggle-label">SMA cortex</span>
+                    </label>
+                    <label class="chronicle-metric-toggle is-all" [class.is-active]="allMetricsChecked()" [class.is-mixed]="allMetricsMixed()" [class.is-disabled]="!allMetricsAvailable()">
+                        <input type="checkbox" [checked]="allMetricsChecked()" [disabled]="!allMetricsAvailable()" (change)="onAllMetricsToggle($any($event.target).checked)" />
+                        <span class="chronicle-metric-toggle-dot" aria-hidden="true"><i class="fa fa-chart-line"></i></span>
+                        <span class="chronicle-metric-toggle-label">All metrics</span>
+                    </label>
+                </div>
+            </div>
+            <div class="flex flex-col items-stretch gap-2 p-3 md:items-end">
+                <p-selectButton [options]="bucketOptions()" [ngModel]="selectedBucket()" (ngModelChange)="selectedBucket.set($event); onBucketChange()" optionLabel="label" optionValue="value" styleClass="chronicle-select-btn" />
+                <p-selectButton [options]="smaWindowOptions" [ngModel]="selectedSmaWindow()" (ngModelChange)="selectedSmaWindow.set($event); onSmaWindowChange()" optionLabel="label" optionValue="value" styleClass="chronicle-select-btn" />
+            </div>
+        </div>
+    </ng-template>
+
+    <div class="chronicle-body relative rounded-xl overflow-hidden min-h-[650px] border border-white/10">
+        @if (error(); as err) {
+            <div class="absolute inset-0 z-30 flex flex-col items-center justify-center gap-3 p-8 text-center bg-slate-950/90">
+                <i class="fa fa-bolt text-rose-400/70 text-3xl"></i>
+                <p class="text-slate-300 text-sm">{{ err }}</p>
+                <button pButton type="button" label="Request cached state (WebSocket)" class="p-button-sm" (click)="retry()"></button>
+            </div>
+        }
+        <div class="relative z-[1] w-full h-[650px]">
+            @if (showChronicleLoader()) {
+                <div class="absolute inset-0 z-20 flex flex-col items-center justify-center gap-4 bg-slate-950/85 backdrop-blur-md">
+                    <div class="chronicle-grid pointer-events-none absolute inset-0 opacity-90"></div>
+                    <div class="chronicle-loader-ring relative z-[1]"></div>
+                    <div class="relative z-[1] text-[12px] uppercase font-black tracking-[0.25em] text-fuchsia-300/80">waiting for shadowing verdict chronicle stream…</div>
+                </div>
+            }
+            <div class="chronicle-chart-stack relative z-[1] w-full rounded-lg overflow-hidden bg-[#050914]">
+                <div #chartHost id="trading-shadowing-verdict-chronicle-chart-host" class="chronicle-chart-host relative z-[1] w-full"></div>
+                <div #overviewHost id="trading-shadowing-verdict-chronicle-overview-host" class="chronicle-overview-host relative z-[1] w-full"></div>
+            </div>
+            @if (legendItems().length > 0) {
+                <button type="button" class="chronicle-legend-toggle" [class.is-open]="showLegendPanel()" (click)="toggleLegendPanel()">
+                    {{ showLegendPanel() ? 'Hide legend' : 'Show legend' }}
+                </button>
+            }
+            @if (legendItems().length > 0 && showLegendPanel()) {
+                <div class="chronicle-custom-legend">
+                    @for (item of legendItems(); track item.name) {
+                        <label class="chronicle-custom-legend-item">
+                            <input type="checkbox" [checked]="item.visible" (change)="onLegendItemToggle(item.name, $any($event.target).checked)" />
+                            <span class="chronicle-legend-swatch" [class.is-line]="item.swatchKind === 'line'" [class.is-dashed-line]="item.swatchKind === 'dashed-line'" [class.is-area]="item.swatchKind === 'area'" [class.is-column]="item.swatchKind === 'column'" [class.is-bubble]="item.swatchKind === 'bubble'" [class.is-path]="item.swatchKind === 'path'" [class.is-band]="item.swatchKind === 'band'" [class.is-threshold]="item.swatchKind === 'threshold'" [class.is-marker]="item.swatchKind === 'marker'" [style.--legend-color]="item.stroke"></span>
+                            <span class="chronicle-legend-label" [title]="item.name">{{ legendSeriesLabel(item.name) }}</span>
+                        </label>
+                    }
+                </div>
+            }
+        </div>
+    </div>
+</p-dialog>

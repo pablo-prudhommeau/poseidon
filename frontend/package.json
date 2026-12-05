@@ -1,0 +1,81 @@
+{
+    "scripts": {
+        "ng": "ng",
+        "start": "ng serve --proxy-config proxy.conf.json",
+        "build": "ng build",
+        "build:prod": "ng build --configuration=production",
+        "deps:update:patch": "npx npm-check-updates@latest --target patch -u && npm install",
+        "deps:update:minor": "npx npm-check-updates@latest --target minor -u && npm install",
+        "deps:update:major": "npx npm-check-updates@latest --target latest -u && npm install",
+        "format:prettier": "prettier --write \"src/**/*.html\"",
+        "format:prettier:check": "prettier --check \"src/**/*.html\"",
+        "format:biome": "biome format --write src eslint.config.ts tailwind.config.ts",
+        "format:biome:check": "biome check src eslint.config.ts tailwind.config.ts --formatter-enabled=true --linter-enabled=false --assist-enabled=true",
+        "lint": "eslint src --max-warnings=0",
+        "lint:fix": "eslint src --max-warnings=0 --fix",
+        "watch": "ng build --watch --configuration development"
+    },
+    "prettier": {
+        "printWidth": 120,
+        "tabWidth": 4,
+        "useTabs": false,
+        "endOfLine": "auto",
+        "semi": true,
+        "singleQuote": true,
+        "trailingComma": "all",
+        "arrowParens": "always",
+        "bracketSpacing": true,
+        "overrides": [
+            {
+                "files": "**/*.html",
+                "options": {
+                    "printWidth": 9999,
+                    "parser": "angular"
+                }
+            }
+        ]
+    },
+    "private": true,
+    "overrides": {
+        "nanoid": "3.3.19"
+    },
+    "dependencies": {
+        "@angular/animations": "20.3.35",
+        "@angular/common": "20.3.35",
+        "@angular/compiler": "20.3.35",
+        "@angular/core": "20.3.35",
+        "@angular/forms": "20.3.35",
+        "@angular/platform-browser": "20.3.35",
+        "@angular/router": "20.3.35",
+        "@fortawesome/fontawesome-free": "7.2.0",
+        "@primeuix/themes": "1.2.5",
+        "@tailwindcss/postcss": "4.3.0",
+        "ag-grid-angular": "34.3.1",
+        "ag-grid-community": "34.3.1",
+        "apexcharts": "5.11.0",
+        "ng-apexcharts": "2.4.0",
+        "primeicons": "7.0.0",
+        "primeng": "20.4.0",
+        "rxjs": "7.8.2",
+        "scichart": "5.2.69",
+        "tailwindcss-primeui": "0.6.1",
+        "tslib": "2.8.1"
+    },
+    "devDependencies": {
+        "@angular/build": "20.3.35",
+        "@angular/cli": "20.3.35",
+        "@angular/compiler-cli": "20.3.35",
+        "@biomejs/biome": "2.4.15",
+        "@eslint/js": "9.39.4",
+        "angular-eslint": "20.7.0",
+        "autoprefixer": "10.5.0",
+        "eslint": "9.39.4",
+        "eslint-plugin-perfectionist": "5.9.0",
+        "jiti": "2.7.0",
+        "postcss": "8.5.25",
+        "prettier": "3.8.3",
+        "tailwindcss": "4.3.0",
+        "typescript": "5.9.3",
+        "typescript-eslint": "8.59.3"
+    }
+}

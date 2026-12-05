@@ -1,0 +1,313 @@
+<div class="space-y-3 md:space-y-5">
+    <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-3 md:gap-4 items-stretch">
+        <div class="p-3 md:p-4 rounded-2xl bg-black/20 border border-blue-500/20 backdrop-blur-2xl shadow-xl flex flex-col justify-between h-full min-h-0 transition-all hover:border-blue-500/30">
+            <div class="flex justify-between items-center h-7 mb-3">
+                <span class="trading-overview-title text-blue-400/70">portfolio equity</span>
+                <i class="fa fa-wallet text-blue-400/70 text-lg"></i>
+            </div>
+            <div class="trading-overview-hero-value">
+                {{ equity() | optionalNumber: '1.2-2' : '$ ' }}
+            </div>
+            <div class="trading-overview-subtitle mt-1">total wallet value</div>
+            @if (equitySpark().length > 1) {
+                <div class="mt-3 -mx-1 h-10">
+                    <sparkline [points]="equitySpark()"></sparkline>
+                </div>
+            } @else {
+                <div class="trading-overview-hero-spacer"></div>
+            }
+            <div class="trading-overview-card-footer">
+                <div class="trading-overview-footer-grid">
+                    <div class="trading-overview-footer-cell trading-overview-footer-cell-edge-start">
+                        <span class="trading-overview-label">deployable</span>
+                        <span class="trading-overview-footer-value">{{ deployableCash() | optionalNumber: '1.2-2' : '$ ' }}</span>
+                    </div>
+                    <div class="trading-overview-footer-cell trading-overview-footer-cell-divider">
+                        <span class="trading-overview-label cursor-help" [pTooltip]="sizingBaseTooltipHtml" tooltipPosition="top" [escape]="false" tooltipStyleClass="poseidon-tooltip poseidon-tooltip-roomy poseidon-tooltip-compact">sizing base</span>
+                        <span class="trading-overview-footer-value cursor-help" [pTooltip]="sizingBaseTooltipHtml" tooltipPosition="top" [escape]="false" tooltipStyleClass="poseidon-tooltip poseidon-tooltip-roomy poseidon-tooltip-compact">{{ sizingCapital() | optionalNumber: '1.2-2' : '$ ' }}</span>
+                    </div>
+                    <div class="trading-overview-footer-cell trading-overview-footer-cell-divider trading-overview-footer-cell-edge-end">
+                        <span class="trading-overview-label">holdings</span>
+                        <span class="trading-overview-footer-value">{{ holdings() | optionalNumber: '1.2-2' : '$ ' }}</span>
+                    </div>
+                    <div class="trading-overview-footer-row-separator" aria-hidden="true"></div>
+                    <div class="trading-overview-footer-cell trading-overview-footer-cell-edge-start">
+                        @if (isPaperMode()) {
+                            <span class="trading-overview-label">wallet reserve</span>
+                            <span class="trading-overview-footer-value">—</span>
+                        } @else {
+                            <span class="trading-overview-label cursor-help" [pTooltip]="walletReserveTooltipHtml" tooltipPosition="top" [escape]="false" tooltipStyleClass="poseidon-tooltip poseidon-tooltip-roomy poseidon-tooltip-compact">wallet reserve</span>
+                            <span class="trading-overview-footer-value cursor-help" [pTooltip]="walletReserveTooltipHtml" tooltipPosition="top" [escape]="false" tooltipStyleClass="poseidon-tooltip poseidon-tooltip-roomy poseidon-tooltip-compact">{{ walletReserve() | optionalNumber: '1.2-2' : '$ ' }}</span>
+                        }
+                    </div>
+                    <div class="trading-overview-footer-cell trading-overview-footer-cell-divider">
+                        @if (isPaperMode()) {
+                            <span class="trading-overview-label">locked</span>
+                            <span class="trading-overview-footer-value">—</span>
+                        } @else {
+                            <span class="trading-overview-label cursor-help" [pTooltip]="portfolioLockedTooltipHtml()" tooltipPosition="top" [escape]="false" tooltipStyleClass="poseidon-tooltip poseidon-tooltip-roomy poseidon-tooltip-compact">locked</span>
+                            <span class="trading-overview-footer-value cursor-help" [pTooltip]="portfolioLockedTooltipHtml()" tooltipPosition="top" [escape]="false" tooltipStyleClass="poseidon-tooltip poseidon-tooltip-roomy poseidon-tooltip-compact">{{ totalGasRefillLockedStablecoin() | optionalNumber: '1.2-2' : '$ ' }}</span>
+                        }
+                    </div>
+                    <div class="trading-overview-footer-cell trading-overview-footer-cell-divider trading-overview-footer-cell-edge-end">
+                        <span class="trading-overview-label">positions</span>
+                        <span class="trading-overview-footer-value">{{ displayOpenPositionCount() }}</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div
+            class="p-3 md:p-4 rounded-2xl bg-black/20 backdrop-blur-2xl shadow-xl flex flex-col h-full min-h-0 transition-all border"
+            [ngClass]="{
+                'border-slate-500/20 hover:border-slate-500/30': realizedTotal() === null,
+                'border-emerald-500/20 hover:border-emerald-500/30': realizedTotal() !== null && isNonNegative(realizedTotal()),
+                'border-red-500/20 hover:border-red-500/30': realizedTotal() !== null && !isNonNegative(realizedTotal()),
+            }"
+        >
+            <div class="flex justify-between items-center h-7 mb-3">
+                <span class="trading-overview-title" [ngClass]="realizedTotal() === null ? 'text-slate-300' : isNonNegative(realizedTotal()) ? 'text-emerald-400/80' : 'text-red-400/80'">pnl cockpit</span>
+                <i class="fa fa-chart-pie text-lg" [ngClass]="realizedTotal() === null ? 'text-slate-500/50' : isNonNegative(realizedTotal()) ? 'text-emerald-400/80' : 'text-red-400/80'"></i>
+            </div>
+            <div class="flex items-baseline gap-2">
+                <div class="trading-overview-hero-value" [ngClass]="realizedTotal() !== null ? (isNonNegative(realizedTotal()) ? '!text-emerald-400' : '!text-red-400') : ''">
+                    {{ realizedTotal() | optionalNumber: '1.2-2' : '$ ' }}
+                </div>
+                @if (realizedTotalPercent() !== null) {
+                    <span class="trading-overview-pct" [ngClass]="pnlValueClass(realizedTotalPercent())">{{ formatPercentInline(realizedTotalPercent()) }}</span>
+                }
+            </div>
+            <div class="trading-overview-subtitle mt-1">realized cumulative</div>
+            <div class="mt-2 h-10 flex items-center justify-between gap-2 cursor-help" [pTooltip]="swapFeesTooltipHtml" tooltipPosition="top" [escape]="false" tooltipStyleClass="poseidon-tooltip poseidon-tooltip-roomy poseidon-tooltip-roomy-medium">
+                <div class="trading-overview-subtitle flex items-center gap-1.5 leading-none">
+                    <i class="fa fa-right-left" aria-hidden="true"></i>
+                    <span>incl. swap fees</span>
+                </div>
+                <span class="trading-overview-footer-value-row">
+                    <span class="trading-overview-footer-value">{{ cumulativeSwapFees() | optionalNumber: '1.2-2' : '- $ ' }}</span>
+                    @if (cumulativeSwapFeesPercent() !== null) {
+                        <span class="trading-overview-pct trading-overview-pct--fees">{{ formatFeesPercentInline(cumulativeSwapFeesPercent()) }}</span>
+                    }
+                </span>
+            </div>
+
+            <div class="trading-overview-card-footer">
+                <div class="trading-overview-footer-grid trading-overview-footer-grid--2x2">
+                    <div class="trading-overview-footer-cell trading-overview-footer-cell-edge-start">
+                        <span class="trading-overview-label">30d realized</span>
+                        <span class="trading-overview-footer-value-row">
+                            <span class="trading-overview-footer-value" [ngClass]="pnlValueClass(realized30d())">{{ realized30d() | optionalNumber: '1.2-2' : '$ ' }}</span>
+                            @if (realized30dPercent() !== null) {
+                                <span class="trading-overview-pct" [ngClass]="pnlValueClass(realized30dPercent())">{{ formatPercentInline(realized30dPercent()) }}</span>
+                            }
+                        </span>
+                    </div>
+                    <div class="trading-overview-footer-cell trading-overview-footer-cell-divider trading-overview-footer-cell-edge-end">
+                        <span class="trading-overview-label">7d realized</span>
+                        <span class="trading-overview-footer-value-row">
+                            <span class="trading-overview-footer-value" [ngClass]="pnlValueClass(realized7d())">{{ realized7d() | optionalNumber: '1.2-2' : '$ ' }}</span>
+                            @if (realized7dPercent() !== null) {
+                                <span class="trading-overview-pct" [ngClass]="pnlValueClass(realized7dPercent())">{{ formatPercentInline(realized7dPercent()) }}</span>
+                            }
+                        </span>
+                    </div>
+                    <div class="trading-overview-footer-row-separator" aria-hidden="true"></div>
+                    <div class="trading-overview-footer-cell trading-overview-footer-cell-edge-start">
+                        <span class="trading-overview-label">24h realized</span>
+                        <span class="trading-overview-footer-value-row">
+                            <span class="trading-overview-footer-value" [ngClass]="pnlValueClass(realized24h())">{{ realized24h() | optionalNumber: '1.2-2' : '$ ' }}</span>
+                            @if (realized24hPercent() !== null) {
+                                <span class="trading-overview-pct" [ngClass]="pnlValueClass(realized24hPercent())">{{ formatPercentInline(realized24hPercent()) }}</span>
+                            }
+                        </span>
+                    </div>
+                    <div class="trading-overview-footer-cell trading-overview-footer-cell-divider trading-overview-footer-cell-edge-end">
+                        <span class="trading-overview-label">unrealized</span>
+                        <span class="trading-overview-footer-value-row">
+                            <span class="trading-overview-footer-value" [ngClass]="pnlValueClass(unrealized())">{{ unrealized() | optionalNumber: '1.2-2' : '$ ' }}</span>
+                            @if (unrealizedPercent() !== null) {
+                                <span class="trading-overview-pct" [ngClass]="pnlValueClass(unrealizedPercent())">{{ formatPercentInline(unrealizedPercent()) }}</span>
+                            }
+                        </span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <app-trading-overview-shadowing-regime (openChronicle)="openShadowChronicle.emit()"></app-trading-overview-shadowing-regime>
+
+        <div class="sm:col-span-2 xl:col-span-2 p-3 md:p-4 rounded-2xl bg-black/20 border border-cyan-500/20 backdrop-blur-2xl shadow-xl flex flex-col transition-all hover:border-cyan-500/30">
+            <div class="flex justify-between items-center h-7 mb-3">
+                <span class="trading-overview-title text-cyan-300/80">{{ liquidityTitle() }}</span>
+                <div class="flex items-center gap-2">
+                    @if (isPaperMode()) {
+                        <button type="button" [disabled]="isPaperResetInProgress()" (click)="resetPaperPortfolio()" class="h-6 w-6 inline-grid place-content-center rounded-full ring-1 ring-cyan-400/30 bg-cyan-500/10 text-cyan-300 transition hover:bg-cyan-400/20 active:scale-95 disabled:opacity-50 cursor-pointer" pTooltip="Reset paper portfolio" tooltipPosition="top" tooltipStyleClass="poseidon-tooltip poseidon-tooltip-roomy" aria-label="Reset paper portfolio to initial balance">
+                            @if (!isPaperResetInProgress()) {
+                                <i class="fa-solid fa-arrow-rotate-left text-[10px]"></i>
+                            } @else {
+                                <i class="fa-solid fa-circle-notch text-[10px] animate-spin"></i>
+                            }
+                        </button>
+                    }
+                    <i class="fa fa-coins text-cyan-300/80 text-lg"></i>
+                </div>
+            </div>
+
+            <div class="flex-1 grid grid-cols-1 lg:grid-cols-[0.86fr_1.14fr] gap-2 md:gap-4 items-stretch">
+                <div class="flex flex-col h-full">
+                    <div>
+                        <div class="trading-overview-hero-value">
+                            {{ cash() | optionalNumber: '1.2-2' : liquiditySymbol() + ' ' }}
+                        </div>
+                        <div class="trading-overview-subtitle mt-1">
+                            {{ liquiditySubtitle() }}
+                        </div>
+                    </div>
+                    <div class="mt-3">
+                        <div class="flex items-center justify-between mb-1">
+                            <span class="trading-overview-label">deployed</span>
+                            <span class="trading-overview-footer-value !text-cyan-200/90">{{ deployedPercentage() | optionalNumber: '1.0-0' : '' : '%' }}</span>
+                        </div>
+                        <div class="w-full bg-slate-700/50 rounded-full h-1.5 overflow-hidden">
+                            <div class="bg-cyan-400 h-1.5 rounded-full transition-all duration-500" [style.width.%]="deployedPercentage() ?? 0"></div>
+                        </div>
+                    </div>
+                    <div class="trading-overview-card-footer">
+                        <div class="trading-overview-footer-grid">
+                            <div class="trading-overview-footer-cell trading-overview-footer-cell-edge-start">
+                                <span class="trading-overview-label">chains</span>
+                                <span class="trading-overview-footer-value" [class.!text-cyan-200]="!isLiquiditySyncing()">{{ isLiquiditySyncing() ? '—' : displayChainCount() }}</span>
+                            </div>
+                            <div class="trading-overview-footer-cell trading-overview-footer-cell-divider">
+                                <span class="trading-overview-label">slots</span>
+                                <span class="trading-overview-footer-value" [class.!text-cyan-200]="!isLiquiditySyncing()">{{ isLiquiditySyncing() ? '—' : displayChainCount() + '/' + displaySlotCount() }}</span>
+                            </div>
+                            <div class="trading-overview-footer-cell trading-overview-footer-cell-divider trading-overview-footer-cell-edge-end">
+                                <span class="trading-overview-label">updated</span>
+                                <span class="trading-overview-footer-value" [class.font-mono]="!isLiquiditySyncing()" [class.!text-cyan-100/80]="!isLiquiditySyncing()">{{ liquidityUpdatedAgo() }}</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                @if (hasLiveBalances()) {
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 h-full content-start items-stretch">
+                        @for (balance of blockchainBalanceCards(); track $index) {
+                            @if (!balance.isPlaceholder) {
+                                <div class="trading-overview-blockchain-card trading-overview-blockchain-card--live transition-all self-start w-full">
+                                    <div class="trading-overview-blockchain-card__row-header">
+                                        <div class="flex items-center gap-1.5 min-w-0">
+                                            <span class="trading-overview-blockchain-card__chain-icon-wrap">
+                                                @if (isPaperBalanceCard(balance)) {
+                                                    <i class="fa fa-layer-group trading-overview-blockchain-card__chain-icon-fallback"></i>
+                                                } @else if (resolveChainIconUrl(balance.blockchain_network); as chainIconUrl) {
+                                                    <img [src]="chainIconUrl" (error)="handleChainIconError(balance.blockchain_network, $event)" alt="" class="trading-overview-blockchain-card__chain-icon-image" />
+                                                } @else {
+                                                    <i class="fa fa-circle trading-overview-blockchain-card__chain-icon-fallback" aria-hidden="true"></i>
+                                                }
+                                            </span>
+                                            <span class="trading-overview-blockchain-card__chain-name">{{ balance.blockchain_network }}</span>
+                                        </div>
+                                        <span class="trading-overview-blockchain-card__wallet-address cursor-help" [pTooltip]="buildWalletAddressTooltip(balance)" tooltipPosition="top" [escape]="false" tooltipStyleClass="poseidon-tooltip poseidon-tooltip-roomy poseidon-tooltip-compact">{{ resolveWalletAddressDisplay(balance).slice(0, 6) }}...{{ resolveWalletAddressDisplay(balance).slice(-4) }}</span>
+                                    </div>
+                                    <div class="trading-overview-blockchain-card__row-balance">
+                                        <span class="text-sm font-black text-cyan-300 leading-none">{{ balance.stablecoin_currency_symbol }} {{ balance.balance_raw | number: '1.2-2' }}</span>
+                                        <span class="text-[9px] text-cyan-200/70 uppercase font-bold leading-none shrink-0">total</span>
+                                    </div>
+                                    <div class="trading-overview-blockchain-card__metrics">
+                                        <div class="trading-overview-blockchain-card__row-metric">
+                                            @if (shouldShowGasMetricEmDash(balance)) {
+                                                <span class="trading-overview-blockchain-card__metric-placeholder">—</span>
+                                            } @else {
+                                                <span class="text-[10px] font-bold text-cyan-100/70 leading-none">
+                                                    {{ balance.native_token_balance_raw | number: '1.2-4' }}
+                                                    <span class="text-cyan-200/70"> {{ balance.native_token_symbol }}</span>
+                                                    <span class="text-[10px] pl-1 font-medium text-cyan-200/45">($ {{ balance.native_token_balance_usd | number: '1.2-2' }})</span>
+                                                </span>
+                                            }
+                                            <span class="text-[10px] text-cyan-200/50 uppercase font-bold shrink-0 pl-2 leading-none">gas</span>
+                                        </div>
+                                        <div class="trading-overview-blockchain-card__row-metric" [class.cursor-help]="isSolanaBalanceCard(balance) && !shouldShowRentMetricEmDash(balance)" [pTooltip]="isSolanaBalanceCard(balance) && !shouldShowRentMetricEmDash(balance) ? buildSolanaRentTooltip(balance) : ''" tooltipPosition="top" [escape]="false" tooltipStyleClass="poseidon-tooltip poseidon-tooltip-roomy poseidon-tooltip-roomy-medium">
+                                            @if (shouldShowRentMetricEmDash(balance)) {
+                                                <span class="trading-overview-blockchain-card__metric-placeholder">—</span>
+                                            } @else {
+                                                <span class="text-[10px] font-bold text-cyan-100/60 leading-none">
+                                                    {{ resolveSolanaRentLockedSol(balance) | number: '1.4-4' }}
+                                                    <span class="text-cyan-200/70"> SOL</span>
+                                                    <span class="text-[10px] pl-1 font-medium text-cyan-200/45">($ {{ resolveSolanaRentTotalUsd(balance) | number: '1.2-2' }})</span>
+                                                </span>
+                                            }
+                                            <span class="text-[10px] text-cyan-200/45 uppercase font-bold shrink-0 pl-2 leading-none">rent</span>
+                                        </div>
+                                        <div class="trading-overview-blockchain-card__row-metric" [class.cursor-help]="!shouldShowLockedMetricEmDash(balance)" [pTooltip]="shouldShowLockedMetricEmDash(balance) ? '' : buildGasRefillLockedTooltip(balance)" tooltipPosition="top" [escape]="false" tooltipStyleClass="poseidon-tooltip poseidon-tooltip-roomy poseidon-tooltip-roomy-medium">
+                                            @if (shouldShowLockedMetricEmDash(balance)) {
+                                                <span class="trading-overview-blockchain-card__metric-placeholder">—</span>
+                                            } @else {
+                                                <span class="text-[10px] font-bold text-cyan-100/60 leading-none">$ {{ balance.gas_refill_locked_stablecoin_usd | number: '1.2-2' }}</span>
+                                            }
+                                            <span class="text-[10px] text-cyan-200/45 uppercase font-bold shrink-0 pl-2 leading-none">locked</span>
+                                        </div>
+                                    </div>
+                                </div>
+                            } @else {
+                                <ng-container [ngTemplateOutlet]="blockchainBalancePlaceholderCard" [ngTemplateOutletContext]="{ variant: 'empty' }"></ng-container>
+                            }
+                        }
+                    </div>
+                } @else if (isLiquiditySyncing()) {
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 h-full content-start items-stretch">
+                        @for (_slot of liquiditySkeletonSlotIndices(); track $index) {
+                            <ng-container [ngTemplateOutlet]="blockchainBalancePlaceholderCard" [ngTemplateOutletContext]="{ variant: 'sync' }"></ng-container>
+                        }
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+
+    <div class="rounded-2xl bg-black/20 border border-white/5 backdrop-blur-2xl shadow-xl px-3 py-3 md:p-5">
+        <div class="flex items-center gap-2 mb-2 md:mb-4">
+            <i class="fa fa-layer-group text-blue-400/60 text-sm"></i>
+            <span class="text-[11px] uppercase font-bold text-slate-400 tracking-widest">open positions</span>
+        </div>
+        <trading-positions-table></trading-positions-table>
+    </div>
+
+    <div class="rounded-2xl bg-black/20 border border-white/5 backdrop-blur-2xl shadow-xl px-3 py-3 md:p-5">
+        <div class="flex items-center gap-2 mb-2 md:mb-4">
+            <i class="fa fa-exchange-alt text-purple-400/60 text-sm"></i>
+            <span class="text-[11px] uppercase font-bold text-slate-400 tracking-widest">recent trades</span>
+        </div>
+        <trading-trades-table></trading-trades-table>
+    </div>
+</div>
+
+<ng-template #blockchainBalancePlaceholderCard let-variant="variant">
+    <div class="trading-overview-blockchain-card trading-overview-blockchain-card--placeholder self-start w-full" [class.trading-overview-blockchain-card--skeleton]="variant === 'sync'" [class.trading-overview-blockchain-card--empty]="variant === 'empty'" [class.trading-overview-blockchain-card--placeholder-pulsing]="variant === 'sync'">
+        <div class="trading-overview-blockchain-card__row-header">
+            <div class="flex items-center gap-1.5 min-w-0">
+                <span class="trading-overview-blockchain-card__placeholder-dot" aria-hidden="true"></span>
+                <span class="trading-overview-blockchain-card__placeholder-bar trading-overview-blockchain-card__placeholder-bar--chain-name"></span>
+            </div>
+            <span class="trading-overview-blockchain-card__placeholder-bar trading-overview-blockchain-card__placeholder-bar--wallet-address"></span>
+        </div>
+        <div class="trading-overview-blockchain-card__row-balance">
+            <span class="trading-overview-blockchain-card__placeholder-bar trading-overview-blockchain-card__placeholder-bar--balance-main"></span>
+            <span class="trading-overview-blockchain-card__placeholder-bar trading-overview-blockchain-card__placeholder-bar--balance-label"></span>
+        </div>
+        <div class="trading-overview-blockchain-card__metrics">
+            <div class="trading-overview-blockchain-card__row-metric">
+                <span class="trading-overview-blockchain-card__placeholder-bar trading-overview-blockchain-card__placeholder-bar--metric-value"></span>
+                <span class="trading-overview-blockchain-card__placeholder-bar trading-overview-blockchain-card__placeholder-bar--metric-label-gas"></span>
+            </div>
+            <div class="trading-overview-blockchain-card__row-metric">
+                <span class="trading-overview-blockchain-card__placeholder-bar trading-overview-blockchain-card__placeholder-bar--metric-value"></span>
+                <span class="trading-overview-blockchain-card__placeholder-bar trading-overview-blockchain-card__placeholder-bar--metric-label-rent"></span>
+            </div>
+            <div class="trading-overview-blockchain-card__row-metric">
+                <span class="trading-overview-blockchain-card__placeholder-bar trading-overview-blockchain-card__placeholder-bar--metric-value"></span>
+                <span class="trading-overview-blockchain-card__placeholder-bar trading-overview-blockchain-card__placeholder-bar--metric-label-locked"></span>
+            </div>
+        </div>
+    </div>
+</ng-template>

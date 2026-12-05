@@ -1,0 +1,491 @@
+<ag-grid-angular class="w-full poseidon-ag-grid-surface" domLayout="autoHeight" [columnDefs]="columnDefinitions" [defaultColDef]="defaultColumnDefinition" [gridOptions]="gridOptions" [rowData]="tradesRowData()" [getRowId]="getRowId" [theme]="agGridTheme" (gridReady)="onTradesGridReady($event)" (firstDataRendered)="onTradesFirstDataRendered()" (gridSizeChanged)="onTradesGridSizeChanged()"> </ag-grid-angular>
+
+<ng-template #actionsTemplate let-row="row">
+    <div class="flex items-center justify-center gap-1.5 h-full">
+        <button class="poseidon-grid-action-btn poseidon-grid-action-btn--details" title="View details" (click)="openDetails(row)">
+            <i class="fas fa-expand"></i>
+        </button>
+        <a [href]="dexUrlForPair(row)" target="_blank" rel="noopener" class="poseidon-grid-action-btn poseidon-grid-action-btn--dex" title="Open on DexScreener">
+            <i class="fas fa-arrow-up-right-from-square"></i>
+        </a>
+    </div>
+</ng-template>
+
+<p-dialog [visible]="detailsVisible()" (visibleChange)="detailsVisible.set($event)" (onHide)="detailsVisible.set(false)" [modal]="true" [draggable]="false" [dismissableMask]="true" appendTo="body" [breakpoints]="{ '1024px': '60vw', '768px': '80vw', '560px': '95vw' }" [style]="{ width: '90rem' }" styleClass="trades-table-dialog" [contentStyle]="{ padding: '0' }">
+    <ng-template pTemplate="header">
+        <div class="flex w-full flex-col gap-3">
+            <div class="flex w-full items-center justify-between gap-4">
+                <div class="flex min-w-0 items-center gap-3">
+                    <div class="flex min-w-0 items-center gap-2.5">
+                        <span #tradeModalTitleIcons class="inline-flex items-center gap-2 shrink-0"></span>
+                        <div class="text-xl font-black text-white tracking-tight">{{ selectedTrade()?.token_symbol }}</div>
+                        @if (selectedTrade()?.trade_side) {
+                            <span class="poseidon-grid-pill" [ngClass]="selectedTrade()?.trade_side === 'BUY' ? 'poseidon-grid-pill--buy' : 'poseidon-grid-pill--sell'" [title]="selectedTrade()?.trade_side || ''">
+                                <i class="fa-solid poseidon-grid-pill-icon" [ngClass]="resolveTradeSideIconClass(selectedTrade()?.trade_side)" aria-hidden="true"></i>
+                                <span class="poseidon-grid-pill-label">{{ selectedTrade()?.trade_side }}</span>
+                            </span>
+                        }
+                    </div>
+                </div>
+                <div class="trade-modal-header-actions flex flex-wrap items-center justify-end gap-2">
+                    @if (dexUrlForPair(selectedTrade())) {
+                        <a [href]="dexUrlForPair(selectedTrade())" target="_blank" rel="noopener" class="trade-modal-header-action" title="Open on DexScreener">
+                            <i class="fas fa-chart-line text-[11px]"></i>
+                            <span>Open Dex</span>
+                        </a>
+                    }
+                    @if (transactionExplorerUrl(selectedTrade()); as explorerUrl) {
+                        <a [href]="explorerUrl" target="_blank" rel="noopener" class="trade-modal-header-action" title="Open on Solscan">
+                            <i class="fas fa-link text-[11px]"></i>
+                            <span>Open Sol</span>
+                        </a>
+                    }
+                    @if (selectedTrade()?.evaluation_id) {
+                        <button type="button" class="trade-modal-header-action trade-modal-header-action--position" title="Open linked position" (click)="openLinkedPositionDetails()">
+                            <i class="fas fa-layer-group text-[11px]"></i>
+                            <span>Open position</span>
+                        </button>
+                    }
+                    <button type="button" class="trade-modal-header-action" title="Open previous trade" (click)="openPreviousTrade()" [disabled]="!previousTradeForSelected()" [class.opacity-40]="!previousTradeForSelected()" [class.pointer-events-none]="!previousTradeForSelected()">
+                        <i class="fas fa-chevron-left text-[11px]"></i>
+                        <span>Prev</span>
+                    </button>
+                    <button type="button" class="trade-modal-header-action" title="Open next trade" (click)="openNextTrade()" [disabled]="!nextTradeForSelected()" [class.opacity-40]="!nextTradeForSelected()" [class.pointer-events-none]="!nextTradeForSelected()">
+                        <i class="fas fa-chevron-right text-[11px]"></i>
+                        <span>Next</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </ng-template>
+
+    <p-tabs value="overview">
+        <p-tablist>
+            <p-tab value="overview"><i class="fa fa-info-circle mr-2 text-blue-400/60"></i>Trade Details</p-tab>
+            <p-tab value="shadows">
+                <div class="flex items-center gap-2">
+                    <i class="fa fa-ghost text-purple-400/60"></i>
+                    <span>Shadowing</span>
+                </div>
+            </p-tab>
+        </p-tablist>
+
+        <p-tabpanels>
+            <p-tabpanel value="overview">
+                <div class="grid grid-cols-2 xl:grid-cols-5 gap-3">
+                    <div class="rounded-2xl bg-black/20 border border-cyan-500/20 backdrop-blur-2xl shadow-xl p-3">
+                        <div class="text-[9px] font-black uppercase text-slate-500">Execution price</div>
+                        <div class="mt-2 trade-modal-kpi-value text-white">{{ formatCompactUsd(selectedTrade()?.execution_price) }}</div>
+                        <div class="mt-1 text-[0.67rem] font-semibold leading-[1.1] text-slate-500 tabular-nums">{{ formatCurrency(selectedTrade()?.execution_price, 'USD', 4, 12) }}</div>
+                    </div>
+                    <div class="rounded-2xl bg-black/20 border border-white/5 backdrop-blur-2xl shadow-xl p-3">
+                        <div class="text-[9px] font-black uppercase text-slate-500">Quantity</div>
+                        <div class="mt-2 trade-modal-kpi-value text-white">{{ formatCompactQuantity(selectedTrade()?.execution_quantity) }}</div>
+                        <div class="mt-1 text-[0.67rem] font-semibold leading-[1.1] text-slate-500 tabular-nums">{{ formatNumber(selectedTrade()?.execution_quantity, 2, 6) }}</div>
+                    </div>
+                    <div class="rounded-2xl bg-black/20 border border-white/5 backdrop-blur-2xl shadow-xl p-3">
+                        <div class="text-[9px] font-black uppercase text-slate-500">Order notional</div>
+                        <div class="mt-2 trade-modal-kpi-value text-white">{{ formatCompactUsd(orderNotionalUsd(selectedTrade())) }}</div>
+                        <div class="mt-1 text-[0.67rem] font-semibold leading-[1.1] text-slate-500 tabular-nums">{{ formatCurrency(orderNotionalUsd(selectedTrade()), 'USD', 2, 2) }}</div>
+                    </div>
+                    <div
+                        class="rounded-2xl bg-black/20 backdrop-blur-2xl shadow-xl border p-3"
+                        [ngClass]="{
+                            'border-white/5': (selectedTrade()?.realized_profit_and_loss ?? 0) === 0,
+                            'border-emerald-500/20': (selectedTrade()?.realized_profit_and_loss ?? 0) > 0,
+                            'border-red-500/20': (selectedTrade()?.realized_profit_and_loss ?? 0) < 0,
+                        }"
+                    >
+                        <div class="flex items-center justify-between gap-2">
+                            <div class="text-[9px] font-black uppercase text-slate-500">Realized P&amp;L</div>
+                        </div>
+                        <div class="mt-2 trade-modal-kpi-value" [class.text-emerald-400]="(selectedTrade()?.realized_profit_and_loss ?? 0) > 0" [class.text-red-400]="(selectedTrade()?.realized_profit_and_loss ?? 0) < 0" [class.text-slate-300]="(selectedTrade()?.realized_profit_and_loss ?? 0) === 0">
+                            {{ formatSignedCompactUsd(selectedTrade()?.realized_profit_and_loss) }}
+                        </div>
+                    </div>
+                    <div class="rounded-2xl bg-black/20 border border-purple-500/20 backdrop-blur-2xl shadow-xl p-3">
+                        <div class="text-[9px] font-black uppercase text-slate-500">Multiplier</div>
+                        <div class="mt-2 trade-modal-kpi-value text-slate-100">{{ selectedAnalytics()?.decision?.sizing_multiplier ?? 1.0 | number: '1.2-2' }}x</div>
+                    </div>
+                </div>
+
+                <div class="pt-3 space-y-2">
+                    <div class="trade-modal-section-header">
+                        <div class="flex items-center gap-2 px-1">
+                            <span class="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-white/5 bg-black/20 text-slate-400">
+                                <i class="fa fa-circle-info text-xs"></i>
+                            </span>
+                            <div class="leading-none">
+                                <div class="text-[10px] font-black uppercase text-slate-200">Trade information</div>
+                                <div class="mt-1 text-[9px] text-slate-500">Execution, context and linked position</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 xl:grid-cols-3 gap-2">
+                        <div class="rounded-2xl bg-black/20 border border-white/5 backdrop-blur-2xl shadow-xl p-3">
+                            <div class="flex items-center gap-2 mb-2">
+                                <i class="fa fa-bolt text-cyan-400/60 text-sm"></i>
+                                <span class="text-[10px] uppercase font-bold text-slate-400 tracking-widest">Execution context</span>
+                            </div>
+                            <div class="space-y-0 poseidon-detail-table">
+                                <div class="poseidon-detail-row">
+                                    <span class="poseidon-detail-label">
+                                        <i class="fa-solid fa-clock" aria-hidden="true"></i>
+                                        <span>Executed</span>
+                                    </span>
+                                    <span class="poseidon-detail-value">{{ selectedTrade()?.created_at | date: 'yyyy-MM-dd HH:mm:ss' }}</span>
+                                </div>
+                                <div class="poseidon-detail-row">
+                                    <span class="poseidon-detail-label">
+                                        <i class="fa-solid fa-receipt" aria-hidden="true"></i>
+                                        <span>Fee</span>
+                                    </span>
+                                    <span class="poseidon-detail-value">{{ formatCurrency(selectedTrade()?.transaction_fee, 'USD', 4, 6) }}</span>
+                                </div>
+                                <div class="poseidon-detail-row">
+                                    <span class="poseidon-detail-label">
+                                        <i class="fa-solid fa-globe" aria-hidden="true"></i>
+                                        <span>Network</span>
+                                    </span>
+                                    <span class="poseidon-detail-inline-value">
+                                        @if (currentTradeChainIcon()) {
+                                            <img [src]="currentTradeChainIcon()" (error)="handleTradeChainIconError($event)" alt="Blockchain icon" class="h-4 w-4 rounded-full object-cover ring-1 ring-white/10" />
+                                        }
+                                        <span>{{ selectedTrade()?.blockchain_network || '—' }}</span>
+                                    </span>
+                                </div>
+                                <div class="poseidon-detail-row">
+                                    <span class="poseidon-detail-label">
+                                        <i class="fa-solid fa-store" aria-hidden="true"></i>
+                                        <span>DEX</span>
+                                    </span>
+                                    <span class="poseidon-detail-inline-value">
+                                        @if (currentTradeDexIcon(); as tradeDexIcon) {
+                                            <img [src]="tradeDexIcon" (error)="handleTradeDexIconError($event)" alt="DEX icon" class="h-4 w-4 rounded-full object-cover ring-1 ring-white/10" />
+                                        }
+                                        <span>{{ selectedTrade()?.dex_id || '—' }}</span>
+                                    </span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="rounded-2xl bg-black/20 border border-white/5 backdrop-blur-2xl shadow-xl p-3">
+                            <div class="flex items-center gap-2 mb-2">
+                                <i class="fa fa-layer-group text-purple-400/60 text-sm"></i>
+                                <span class="text-[10px] uppercase font-bold text-slate-400 tracking-widest">Position context</span>
+                            </div>
+                            @if (positionForSelectedTrade(); as livePosition) {
+                                <div class="space-y-0 poseidon-detail-table">
+                                    <div class="poseidon-detail-row">
+                                        <span class="poseidon-detail-label">
+                                            <i class="fa-solid fa-diagram-project" aria-hidden="true"></i>
+                                            <span>Phase</span>
+                                        </span>
+                                        <span class="poseidon-grid-pill" [ngClass]="positionPhasePillNgClasses(livePosition.position_phase)" [title]="livePosition.position_phase">
+                                            <i class="fa-solid poseidon-grid-pill-icon" [ngClass]="resolvePositionPhaseIconClass(livePosition.position_phase)" aria-hidden="true"></i>
+                                            <span class="poseidon-grid-pill-label">{{ livePosition.position_phase }}</span>
+                                        </span>
+                                    </div>
+                                    <div class="poseidon-detail-row">
+                                        <span class="poseidon-detail-label">
+                                            <i class="fa-solid fa-clock" aria-hidden="true"></i>
+                                            <span>Opened</span>
+                                        </span>
+                                        <span class="poseidon-detail-value">{{ livePosition.opened_at | date: 'yyyy-MM-dd HH:mm:ss' }}</span>
+                                    </div>
+                                    <div class="poseidon-detail-row">
+                                        <span class="poseidon-detail-label">
+                                            <i class="fa-solid fa-flag-checkered" aria-hidden="true"></i>
+                                            <span>Closed</span>
+                                        </span>
+                                        <span class="poseidon-detail-value">{{ livePosition.closed_at ? (livePosition.closed_at | date: 'yyyy-MM-dd HH:mm:ss') : 'active' }}</span>
+                                    </div>
+                                    <div class="poseidon-detail-row">
+                                        <span class="poseidon-detail-label">
+                                            <i class="fa-solid fa-layer-group" aria-hidden="true"></i>
+                                            <span>Open quantity</span>
+                                        </span>
+                                        <span class="poseidon-detail-value">{{ formatCompactQuantity(livePosition.open_quantity) }}</span>
+                                    </div>
+                                    <div class="poseidon-detail-row">
+                                        <span class="poseidon-detail-label">
+                                            <i class="fa-solid fa-crosshairs" aria-hidden="true"></i>
+                                            <span>Entry</span>
+                                        </span>
+                                        <span class="poseidon-detail-value">{{ formatCompactUsd(livePosition.entry_price) }}</span>
+                                    </div>
+                                    @if (linkedPositionLastPrice(livePosition) !== null) {
+                                        <div class="poseidon-detail-row">
+                                            <span class="poseidon-detail-label">
+                                                <i class="fa-solid fa-chart-line" aria-hidden="true"></i>
+                                                <span>Live price</span>
+                                            </span>
+                                            <span class="poseidon-detail-value">{{ formatCompactUsd(linkedPositionLastPrice(livePosition)) }}</span>
+                                        </div>
+                                        <div class="poseidon-detail-row">
+                                            <span class="poseidon-detail-label">
+                                                <i class="fa-solid fa-percent" aria-hidden="true"></i>
+                                                <span>Live delta</span>
+                                            </span>
+                                            <span class="poseidon-detail-value" [class.text-emerald-400]="(linkedPositionDeltaPercent(livePosition) ?? 0) > 0" [class.text-red-400]="(linkedPositionDeltaPercent(livePosition) ?? 0) < 0" [class.text-slate-300]="(linkedPositionDeltaPercent(livePosition) ?? 0) === 0"> {{ linkedPositionDeltaPercent(livePosition) !== null && (linkedPositionDeltaPercent(livePosition) ?? 0) > 0 ? '+' : '' }}{{ formatPercent(linkedPositionDeltaPercent(livePosition)) }} </span>
+                                        </div>
+                                    }
+                                </div>
+                            }
+                        </div>
+
+                        <div class="rounded-2xl bg-black/20 border border-white/5 backdrop-blur-2xl shadow-xl p-3">
+                            <div class="flex items-center gap-2 mb-2">
+                                <i class="fa fa-link text-amber-400/60 text-sm"></i>
+                                <span class="text-[10px] uppercase font-bold text-slate-400 tracking-widest">Chain references</span>
+                            </div>
+                            <div class="space-y-0 poseidon-detail-table">
+                                @if (selectedTrade()?.transaction_hash) {
+                                    <div class="poseidon-detail-row">
+                                        <span class="poseidon-detail-label">
+                                            <i class="fa-solid fa-hashtag" aria-hidden="true"></i>
+                                            <span>Transaction</span>
+                                        </span>
+                                        <div class="poseidon-detail-address-value">
+                                            <span class="font-mono">{{ formatMiddleEllipsisAddress(selectedTrade()?.transaction_hash) }}</span>
+                                            <button type="button" class="poseidon-detail-icon-btn" [class.poseidon-detail-icon-btn--copied]="copiedAddressKey() === 'tx'" [title]="copiedAddressKey() === 'tx' ? 'Copied' : 'Copy'" (click)="copyToClipboard(selectedTrade()?.transaction_hash, 'tx')">
+                                                @if (copiedAddressKey() === 'tx') {
+                                                    <i class="fas fa-check" aria-hidden="true"></i>
+                                                } @else {
+                                                    <i class="far fa-copy" aria-hidden="true"></i>
+                                                }
+                                            </button>
+                                        </div>
+                                    </div>
+                                }
+                                <div class="poseidon-detail-row">
+                                    <span class="poseidon-detail-label">
+                                        <i class="fa-solid fa-coins" aria-hidden="true"></i>
+                                        <span>Token</span>
+                                    </span>
+                                    <div class="poseidon-detail-address-value">
+                                        <span class="font-mono">{{ formatMiddleEllipsisAddress(selectedTrade()?.token_address) }}</span>
+                                        <button type="button" class="poseidon-detail-icon-btn" [class.poseidon-detail-icon-btn--copied]="copiedAddressKey() === 'token'" [title]="copiedAddressKey() === 'token' ? 'Copied' : 'Copy'" (click)="copyToClipboard(selectedTrade()?.token_address, 'token')">
+                                            @if (copiedAddressKey() === 'token') {
+                                                <i class="fas fa-check" aria-hidden="true"></i>
+                                            } @else {
+                                                <i class="far fa-copy" aria-hidden="true"></i>
+                                            }
+                                        </button>
+                                    </div>
+                                </div>
+                                <div class="poseidon-detail-row">
+                                    <span class="poseidon-detail-label">
+                                        <i class="fa-solid fa-link" aria-hidden="true"></i>
+                                        <span>Pair</span>
+                                    </span>
+                                    <div class="poseidon-detail-address-value">
+                                        <span class="font-mono">{{ formatMiddleEllipsisAddress(selectedTrade()?.pair_address) }}</span>
+                                        <button type="button" class="poseidon-detail-icon-btn" [class.poseidon-detail-icon-btn--copied]="copiedAddressKey() === 'pair'" [title]="copiedAddressKey() === 'pair' ? 'Copied' : 'Copy'" (click)="copyToClipboard(selectedTrade()?.pair_address, 'pair')">
+                                            @if (copiedAddressKey() === 'pair') {
+                                                <i class="fas fa-check" aria-hidden="true"></i>
+                                            } @else {
+                                                <i class="far fa-copy" aria-hidden="true"></i>
+                                            }
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                @if (analyticsForSelected(); as analytics) {
+                    <div class="pt-3 space-y-2">
+                        <div class="trade-modal-section-header">
+                            <div class="flex items-center gap-2 px-1">
+                                <span class="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-white/5 bg-black/20 text-slate-400">
+                                    <i class="fa fa-chart-column text-xs"></i>
+                                </span>
+                                <div class="leading-none">
+                                    <div class="text-[10px] font-black uppercase text-slate-200">Market snapshot at entry</div>
+                                    <div class="mt-1 text-[9px] text-slate-500">Market structure and entry momentum</div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-1 xl:grid-cols-3 gap-2">
+                            <div class="rounded-2xl bg-black/20 border border-white/5 backdrop-blur-2xl shadow-xl p-3">
+                                <div class="flex items-center gap-2 mb-2">
+                                    <i class="fa fa-coins text-emerald-400/60 text-sm"></i>
+                                    <span class="text-[10px] uppercase font-bold text-slate-400 tracking-widest">Market structure</span>
+                                </div>
+                                <div class="space-y-0 poseidon-detail-table">
+                                    <div class="poseidon-detail-row">
+                                        <span class="poseidon-detail-label">
+                                            <i class="fa-solid fa-droplet" aria-hidden="true"></i>
+                                            <span>Liquidity</span>
+                                        </span>
+                                        <span class="poseidon-detail-value">{{ formatCurrency(analytics.fundamentals.liquidity_usd, 'USD', 0, 0) }}</span>
+                                    </div>
+                                    <div class="poseidon-detail-row">
+                                        <span class="poseidon-detail-label">
+                                            <i class="fa-solid fa-chart-column" aria-hidden="true"></i>
+                                            <span>Volume 1h</span>
+                                        </span>
+                                        <span class="poseidon-detail-value">{{ formatCurrency(analytics.fundamentals.volume_h1_usd, 'USD', 0, 0) }}</span>
+                                    </div>
+                                    <div class="poseidon-detail-row">
+                                        <span class="poseidon-detail-label">
+                                            <i class="fa-solid fa-chart-area" aria-hidden="true"></i>
+                                            <span>Volume 24h</span>
+                                        </span>
+                                        <span class="poseidon-detail-value">{{ formatCurrency(analytics.fundamentals.volume_h24_usd, 'USD', 0, 0) }}</span>
+                                    </div>
+                                    <div class="poseidon-detail-row">
+                                        <span class="poseidon-detail-label">
+                                            <i class="fa-solid fa-landmark" aria-hidden="true"></i>
+                                            <span>Market cap</span>
+                                        </span>
+                                        <span class="poseidon-detail-value">{{ formatCurrency(analytics.fundamentals.market_cap_usd, 'USD', 0, 0) }}</span>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="rounded-2xl bg-black/20 border border-white/5 backdrop-blur-2xl shadow-xl p-3">
+                                <div class="flex items-center gap-2 mb-2">
+                                    <i class="fa fa-wave-square text-blue-400/60 text-sm"></i>
+                                    <span class="text-[10px] uppercase font-bold text-slate-400 tracking-widest">Price deltas</span>
+                                </div>
+                                <div class="space-y-0 poseidon-detail-table">
+                                    <div class="poseidon-detail-row">
+                                        <span class="poseidon-detail-label">
+                                            <i class="fa-solid fa-bolt" aria-hidden="true"></i>
+                                            <span>Delta 5m</span>
+                                        </span>
+                                        <span class="poseidon-detail-value" [class.text-emerald-400]="analytics.fundamentals.price_change_percentage_m5 > 0" [class.text-red-400]="analytics.fundamentals.price_change_percentage_m5 < 0">{{ formatPercent(analytics.fundamentals.price_change_percentage_m5) }}</span>
+                                    </div>
+                                    <div class="poseidon-detail-row">
+                                        <span class="poseidon-detail-label">
+                                            <i class="fa-solid fa-clock" aria-hidden="true"></i>
+                                            <span>Delta 1h</span>
+                                        </span>
+                                        <span class="poseidon-detail-value" [class.text-emerald-400]="analytics.fundamentals.price_change_percentage_h1 > 0" [class.text-red-400]="analytics.fundamentals.price_change_percentage_h1 < 0">{{ formatPercent(analytics.fundamentals.price_change_percentage_h1) }}</span>
+                                    </div>
+                                    <div class="poseidon-detail-row">
+                                        <span class="poseidon-detail-label">
+                                            <i class="fa-solid fa-hourglass-half" aria-hidden="true"></i>
+                                            <span>Delta 6h</span>
+                                        </span>
+                                        <span class="poseidon-detail-value" [class.text-emerald-400]="analytics.fundamentals.price_change_percentage_h6 > 0" [class.text-red-400]="analytics.fundamentals.price_change_percentage_h6 < 0">{{ formatPercent(analytics.fundamentals.price_change_percentage_h6) }}</span>
+                                    </div>
+                                    <div class="poseidon-detail-row">
+                                        <span class="poseidon-detail-label">
+                                            <i class="fa-solid fa-calendar-day" aria-hidden="true"></i>
+                                            <span>Delta 24h</span>
+                                        </span>
+                                        <span class="poseidon-detail-value" [class.text-emerald-400]="analytics.fundamentals.price_change_percentage_h24 > 0" [class.text-red-400]="analytics.fundamentals.price_change_percentage_h24 < 0">{{ formatPercent(analytics.fundamentals.price_change_percentage_h24) }}</span>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="rounded-2xl bg-black/20 border border-white/5 backdrop-blur-2xl shadow-xl p-3">
+                                <div class="flex items-center gap-2 mb-2">
+                                    <i class="fa fa-arrow-right-arrow-left text-amber-400/60 text-sm"></i>
+                                    <span class="text-[10px] uppercase font-bold text-slate-400 tracking-widest">Activity</span>
+                                </div>
+                                <div class="space-y-0 poseidon-detail-table">
+                                    <div class="poseidon-detail-row">
+                                        <span class="poseidon-detail-label">
+                                            <i class="fa-solid fa-arrow-right-arrow-left" aria-hidden="true"></i>
+                                            <span>Buy/Sell</span>
+                                        </span>
+                                        <span class="poseidon-detail-value">{{ formatNumber(analytics.fundamentals.buy_to_sell_ratio, 2, 2) }}</span>
+                                    </div>
+                                    <div class="poseidon-detail-row">
+                                        <span class="poseidon-detail-label">
+                                            <i class="fa-solid fa-receipt" aria-hidden="true"></i>
+                                            <span>Tx 1h</span>
+                                        </span>
+                                        <span class="poseidon-detail-value">{{ formatNumber(analytics.fundamentals.transaction_count_h1, 0, 0) }}</span>
+                                    </div>
+                                    <div class="poseidon-detail-row">
+                                        <span class="poseidon-detail-label">
+                                            <i class="fa-solid fa-seedling" aria-hidden="true"></i>
+                                            <span>Token age</span>
+                                        </span>
+                                        <span class="poseidon-detail-value">{{ formatNumber(analytics.fundamentals.token_age_hours, 0, 0) }}h</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                } @else {
+                    <ng-container [ngTemplateOutlet]="tradeMarketSnapshotSkeleton"></ng-container>
+                }
+            </p-tabpanel>
+            <p-tabpanel value="shadows">
+                <trading-shadowing-snapshot-tab [snapshot]="buildSnapshotFromDiagnostics(selectedAnalytics()?.shadowing_diagnostics)" />
+            </p-tabpanel>
+        </p-tabpanels>
+    </p-tabs>
+
+    <ng-template #tradeMarketSnapshotSkeleton>
+        <div class="pt-3 space-y-2">
+            <div class="trade-modal-section-header">
+                <div class="flex items-center gap-2 px-1">
+                    <span class="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-white/5 bg-black/20 text-slate-400">
+                        <i class="fa fa-chart-column text-xs opacity-50"></i>
+                    </span>
+                    <div class="leading-none">
+                        <div class="text-[10px] font-black uppercase text-slate-200">Market snapshot at entry</div>
+                        <div class="mt-1 text-[9px] text-slate-500">Market structure and entry momentum</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 xl:grid-cols-3 gap-2">
+                <div class="rounded-2xl bg-black/20 border border-white/5 backdrop-blur-2xl shadow-xl p-3">
+                    <div class="flex items-center gap-2 mb-2">
+                        <i class="fa fa-coins text-emerald-400/40 text-sm"></i>
+                        <span class="text-[10px] uppercase font-bold text-slate-500 tracking-widest">Market structure</span>
+                    </div>
+                    <div class="space-y-0 poseidon-detail-table">
+                        @for (_ of [1, 2, 3, 4]; track $index) {
+                            <div class="poseidon-detail-row">
+                                <p-skeleton width="40%" height="0.55rem" styleClass="!rounded-md"></p-skeleton>
+                                <p-skeleton width="36%" height="0.75rem" styleClass="!rounded-md"></p-skeleton>
+                            </div>
+                        }
+                    </div>
+                </div>
+
+                <div class="rounded-2xl bg-black/20 border border-white/5 backdrop-blur-2xl shadow-xl p-3">
+                    <div class="flex items-center gap-2 mb-2">
+                        <i class="fa fa-wave-square text-blue-400/40 text-sm"></i>
+                        <span class="text-[10px] uppercase font-bold text-slate-500 tracking-widest">Price deltas</span>
+                    </div>
+                    <div class="space-y-0 poseidon-detail-table">
+                        @for (_ of [1, 2, 3, 4]; track $index) {
+                            <div class="poseidon-detail-row">
+                                <p-skeleton width="40%" height="0.55rem" styleClass="!rounded-md"></p-skeleton>
+                                <p-skeleton width="36%" height="0.75rem" styleClass="!rounded-md"></p-skeleton>
+                            </div>
+                        }
+                    </div>
+                </div>
+
+                <div class="rounded-2xl bg-black/20 border border-white/5 backdrop-blur-2xl shadow-xl p-3">
+                    <div class="flex items-center gap-2 mb-2">
+                        <i class="fa fa-arrow-right-arrow-left text-amber-400/40 text-sm"></i>
+                        <span class="text-[10px] uppercase font-bold text-slate-500 tracking-widest">Activity</span>
+                    </div>
+                    <div class="space-y-0 poseidon-detail-table">
+                        @for (_ of [1, 2, 3]; track $index) {
+                            <div class="poseidon-detail-row">
+                                <p-skeleton width="40%" height="0.55rem" styleClass="!rounded-md"></p-skeleton>
+                                <p-skeleton width="36%" height="0.75rem" styleClass="!rounded-md"></p-skeleton>
+                            </div>
+                        }
+                    </div>
+                </div>
+            </div>
+        </div>
+    </ng-template>
+</p-dialog>

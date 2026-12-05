@@ -1,0 +1,3 @@
+-r requirements-core.txt
+-r requirements-chart-ai-vision.txt
+-r requirements-cortex.txt
