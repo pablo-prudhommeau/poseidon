@@ -250,7 +250,7 @@ release:
   interruptible: false
   inputs:
     version:
-      description: "Version bump from the latest release tag; major gives 1.0.0 when no release exists"
+      description: "Semantic version part to increment from the latest release tag"
       default: patch
       options:
         - patch
