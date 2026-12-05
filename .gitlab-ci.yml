@@ -248,13 +248,20 @@ release:
     - backend:lint
     - backend:test
   interruptible: false
+  inputs:
+    version:
+      description: "Version bump from the latest release tag; major gives 1.0.0 when no release exists"
+      default: patch
+      options:
+        - patch
+        - minor
+        - major
   variables:
     GIT_DEPTH: "0"
-    RELEASE_VERSION: "patch"
   rules:
     - if: '$CI_COMMIT_BRANCH == "develop"'
       when: manual
       allow_failure: true
   script:
     - apk add --no-cache git
-    - sh deploy/release.sh
+    - RELEASE_VERSION="${{ job.inputs.version }}" sh deploy/release.sh
