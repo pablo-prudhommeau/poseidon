@@ -11,7 +11,7 @@ import {
 const MIN_BAND_SEGMENT_POINTS = 2;
 const UNSCALED_BACKTEST_PRICE_MULTIPLIER = 1;
 
-function resolveExecutedOrders(executionOrders: DcaOrderPayload[]): DcaOrderPayload[] {
+export function resolveExecutedOrders(executionOrders: DcaOrderPayload[]): DcaOrderPayload[] {
     return executionOrders
         .filter(
             (executionOrder: DcaOrderPayload) =>
@@ -26,7 +26,7 @@ function resolveExecutedOrders(executionOrders: DcaOrderPayload[]): DcaOrderPayl
         );
 }
 
-function resolveObservedMarketPrice(executionOrder: DcaOrderPayload): number | null {
+export function resolveObservedMarketPrice(executionOrder: DcaOrderPayload): number | null {
     const actualExecutionPrice: number | null | undefined = executionOrder.actual_execution_price;
     if (actualExecutionPrice !== null && actualExecutionPrice !== undefined && actualExecutionPrice > 0) {
         return actualExecutionPrice;
@@ -38,7 +38,7 @@ function resolveObservedMarketPrice(executionOrder: DcaOrderPayload): number | n
     return null;
 }
 
-function resolveObservedOrders(executionOrders: DcaOrderPayload[]): DcaOrderPayload[] {
+export function resolveObservedOrders(executionOrders: DcaOrderPayload[]): DcaOrderPayload[] {
     return executionOrders
         .filter((executionOrder: DcaOrderPayload) => {
             const isObservedStatus: boolean = executionOrder.order_status === 'EXECUTED' || executionOrder.order_status === 'SKIPPED';

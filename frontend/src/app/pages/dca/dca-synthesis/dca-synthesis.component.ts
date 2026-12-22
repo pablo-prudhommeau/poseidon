@@ -4,6 +4,7 @@ import { CardModule } from 'primeng/card';
 import { OptionalNumberPipe } from '../../../core/optional-number.pipe';
 import { DcaOrderPayload, DcaStrategyPayload, TradingEquityCurvePointPayload, YieldMetrics } from '../../../core/models';
 import { SparklineComponent } from '../../../widgets/sparkline/sparkline.component';
+import { computeDcaEffectivePerformance, DcaEffectivePerformance } from '../dca-effective-performance.utils';
 import { hasExecutedDcaOrders } from '../dca-execution.utils';
 import { buildEffectiveSmartAverageUnitPriceSeries } from '../dca-strategy-path-projection/data/dca-strategy-path-projection-series-data.utils';
 import { resolveHistoricalBacktestStartExecutionPrice, resolveProjectedLivePriceMultiplier } from '../dca-price-scaling.utils';
@@ -219,6 +220,8 @@ export class DcaSynthesisComponent {
             daysRemaining: Math.ceil(remainingMilliseconds / (1000 * 60 * 60 * 24))
         };
     });
+
+    public readonly effectivePerformance = computed<DcaEffectivePerformance | null>(() => computeDcaEffectivePerformance(this.strategy()));
 
     public readonly effectiveSmartAverageUnitPrice = computed<number | null>(() => {
         const strategyEntity = this.strategy();
