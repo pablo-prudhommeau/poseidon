@@ -4,7 +4,7 @@ import { CardModule } from 'primeng/card';
 import { OptionalNumberPipe } from '../../../core/optional-number.pipe';
 import { DcaOrderPayload, DcaStrategyPayload, TradingEquityCurvePointPayload, YieldMetrics } from '../../../core/models';
 import { SparklineComponent } from '../../../widgets/sparkline/sparkline.component';
-import { computeDcaEffectivePerformance, DcaEffectivePerformance } from '../dca-effective-performance.utils';
+import { computeDcaEffectivePerformance, computeDcaRealizedDailyYield, DcaEffectivePerformance } from '../dca-effective-performance.utils';
 import { hasExecutedDcaOrders } from '../dca-execution.utils';
 import { buildEffectiveSmartAverageUnitPriceSeries } from '../dca-strategy-path-projection/data/dca-strategy-path-projection-series-data.utils';
 import { resolveHistoricalBacktestStartExecutionPrice, resolveProjectedLivePriceMultiplier } from '../dca-price-scaling.utils';
@@ -250,6 +250,8 @@ export class DcaSynthesisComponent {
         const strat = this.strategy();
         return strat.total_allocated_budget > 0 ? (strat.total_deployed_amount / strat.total_allocated_budget) * 100 : 0;
     });
+
+    public readonly realizedDailyYield = computed<number | null>(() => computeDcaRealizedDailyYield(this.strategy()));
 
     public readonly totalBudget = computed<number>(() => this.strategy().total_allocated_budget ?? 0);
 

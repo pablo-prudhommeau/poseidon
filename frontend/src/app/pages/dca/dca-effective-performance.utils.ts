@@ -20,6 +20,11 @@ export interface DcaEffectivePerformance {
     strategyEdgeVsStandardPercentage: number;
     strategyEdgeVsLumpSum: number;
     strategyEdgeVsLumpSumPercentage: number;
+    strategyReturnPercentage: number;
+    purchaseCount: number;
+    averagePurchaseAmount: number;
+    receivedQuantity: number;
+    extraQuantityVsStandard: number;
 }
 
 const AMOUNT_DUST_THRESHOLD = 1e-9;
@@ -79,6 +84,18 @@ export function computeDcaEffectivePerformance(strategy: DcaStrategyPayload): Dc
         strategyEdgeVsStandard: strategyValue - standardValue,
         strategyEdgeVsStandardPercentage: ((strategyValue - standardValue) / standardValue) * 100,
         strategyEdgeVsLumpSum: strategyValue - lumpSumValue,
-        strategyEdgeVsLumpSumPercentage: ((strategyValue - lumpSumValue) / lumpSumValue) * 100
+        strategyEdgeVsLumpSumPercentage: ((strategyValue - lumpSumValue) / lumpSumValue) * 100,
+        strategyReturnPercentage: ((strategyValue - totalBudget) / totalBudget) * 100,
+        purchaseCount: purchases.length,
+        averagePurchaseAmount: deployedAmount / purchases.length,
+        receivedQuantity,
+        extraQuantityVsStandard: receivedQuantity - standardQuantity
     };
+}
+
+export function computeDcaRealizedDailyYield(strategy: DcaStrategyPayload): number | null {
+    const accrualStart: number = new Date(strategy.created_at).getTime();
+    const accrualEnd: number = new Date(strategy.last_yield_calculation_timestamp).getTime();
+    const accrualDays: number = (accrualEnd - accrualStart) / (1000 * 60 * 60 * 24);
+    return accrualDays > 0 ? strategy.realized_aave_yield_amount / accrualDays : null;
 }

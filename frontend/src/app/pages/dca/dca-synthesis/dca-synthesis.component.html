@@ -11,11 +11,15 @@
             <div class="flex text-[11px] uppercase tracking-tight gap-1 mt-1">
                 <span class="text-slate-500"> of </span>
                 <span class="text-slate-300 font-bold"> {{ strategy().source_asset_currency_symbol }} {{ totalBudget() | number: '1.2-2' }} </span>
-                <span class="text-slate-500"> total allocation </span>
+                <span class="text-slate-500"> total allocation, {{ effectivePerformance()?.purchaseCount ?? 0 }} purchase(s) </span>
             </div>
         </div>
 
         <div class="grid grid-cols-2 gap-2">
+            <div class="p-2 rounded bg-black/20 border border-blue-500/20 flex flex-col gap-0.5" title="Deployed amount divided by the number of executed purchases">
+                <span class="text-[9px] uppercase font-bold text-blue-400/70 tracking-widest">Average Purchase</span>
+                <span class="text-sm font-semibold text-blue-100">{{ effectivePerformance()?.averagePurchaseAmount | optionalNumber: '1.2-2' : strategy().source_asset_currency_symbol + ' ' }}</span>
+            </div>
             <div class="p-2 rounded bg-black/20 border border-blue-500/20 flex flex-col gap-0.5">
                 <span class="text-[9px] uppercase font-bold text-blue-400/70 tracking-widest">Nominal Order</span>
                 <span class="text-sm font-semibold text-blue-100">{{ strategy().source_asset_currency_symbol }} {{ nominalMonthlyInstallment() | number: '1.2-2' }}</span>
@@ -23,6 +27,10 @@
             <div class="p-2 rounded bg-black/20 border border-emerald-500/20 flex flex-col gap-0.5">
                 <span class="text-[9px] uppercase font-bold text-emerald-400/70 tracking-widest">Dry Powder</span>
                 <span class="text-sm font-semibold text-emerald-100">{{ strategy().source_asset_currency_symbol }} {{ availableDryPowder() | number: '1.2-2' }}</span>
+            </div>
+            <div class="p-2 rounded bg-black/20 border border-slate-500/20 flex flex-col gap-0.5" title="Nominal amount of the orders not due yet">
+                <span class="text-[9px] uppercase font-bold text-slate-400 tracking-widest">Remaining Schedule</span>
+                <span class="text-sm font-semibold text-slate-100">{{ effectivePerformance()?.remainingScheduleAmount | optionalNumber: '1.2-2' : strategy().source_asset_currency_symbol + ' ' }}</span>
             </div>
         </div>
 
@@ -74,22 +82,30 @@
 
         <div class="grid grid-cols-1 gap-1.5 border-t border-white/5 pt-3">
             <div class="flex items-center justify-between text-[11px]">
-                <span class="text-slate-400">Effective Smart PRU</span>
-                <span class="text-emerald-400 text-sm font-bold">{{ effectiveSmartAverageUnitPrice() | optionalNumber: '1.0-0' : strategy().source_asset_currency_symbol + ' ' }}</span>
+                <span class="text-slate-400">Effective Dumb DCA PRU</span>
+                <span class="text-orange-400 text-sm font-bold">{{ effectivePerformance()?.standardAverageUnitPrice | optionalNumber: '1.0-0' : strategy().source_asset_currency_symbol + ' ' }}</span>
             </div>
             <div class="flex items-center justify-between text-[11px]">
-                <span class="text-slate-400">Projected Smart PRU</span>
-                <span class="text-white text-sm font-bold">{{ finalProjections().smartAverageUnitPrice | optionalNumber: '1.0-0' : strategy().source_asset_currency_symbol + ' ' }}</span>
-            </div>
-            <div class="flex items-center justify-between text-[11px]">
-                <span class="text-slate-600 italic">Comparison (Standard DCA)</span>
-                <span class="text-slate-600 line-through text-sm font-bold decoration-slate-700">{{ finalProjections().standardAverageUnitPrice | optionalNumber: '1.0-0' : strategy().source_asset_currency_symbol + ' ' }}</span>
-            </div>
-            <div class="flex items-center justify-between text-[11px] mt-1 pt-2 border-t border-white/5">
-                <span class="text-slate-400 font-bold uppercase tracking-tight">Target Accumulation</span>
+                <span class="text-slate-400">Accumulated</span>
                 <div class="flex items-baseline gap-1">
                     <span class="text-sm text-emerald-500/50 font-bold uppercase">{{ strategy().target_asset_currency_symbol }}</span>
-                    <span class="text-sm font-bold text-white">{{ finalProjections().accumulatedTargetAssetQuantity | optionalNumber: '1.2-4' }}</span>
+                    <span class="text-sm font-bold text-white">{{ effectivePerformance()?.receivedQuantity | optionalNumber: '1.2-6' }}</span>
+                </div>
+            </div>
+            <span class="text-[9px] uppercase font-bold text-slate-500 tracking-widest mt-1 pt-2 border-t border-white/5">End of plan, projected</span>
+            <div class="flex items-center justify-between text-[11px]">
+                <span class="text-slate-500">Projected Smart PRU</span>
+                <span class="text-slate-300 text-sm font-bold">{{ finalProjections().smartAverageUnitPrice | optionalNumber: '1.0-0' : strategy().source_asset_currency_symbol + ' ' }}</span>
+            </div>
+            <div class="flex items-center justify-between text-[11px]">
+                <span class="text-slate-500">Projected Dumb DCA PRU</span>
+                <span class="text-slate-300 text-sm font-bold">{{ finalProjections().standardAverageUnitPrice | optionalNumber: '1.0-0' : strategy().source_asset_currency_symbol + ' ' }}</span>
+            </div>
+            <div class="flex items-center justify-between text-[11px]">
+                <span class="text-slate-500">Target Accumulation</span>
+                <div class="flex items-baseline gap-1">
+                    <span class="text-sm text-emerald-500/50 font-bold uppercase">{{ strategy().target_asset_currency_symbol }}</span>
+                    <span class="text-sm font-bold text-slate-300">{{ finalProjections().accumulatedTargetAssetQuantity | optionalNumber: '1.2-6' }}</span>
                 </div>
             </div>
         </div>
@@ -99,65 +115,83 @@
 <p-card styleClass="lg:col-span-3 sm:col-span-2 h-full">
     <ng-template pTemplate="title">
         <div class="flex justify-between items-center">
-            <span>Projections</span>
+            <span>Performance</span>
             <i class="fa fa-chart-line text-purple-400"></i>
         </div>
     </ng-template>
 
     <div class="flex flex-col gap-4 mt-1">
-        <div class="flex items-center justify-between gap-6 pb-2 border-b border-white/5">
-            <div class="flex flex-col">
-                <div class="text-3xl font-black text-white tracking-tight">{{ bullPortfolioProjections().totalValue | optionalNumber: '1.0-0' : strategy().source_asset_currency_symbol + ' ' }}</div>
-                <div class="flex items-center gap-2 mt-1 tracking-tight">
-                    <span class="text-[11px] text-slate-500 uppercase">Target ROI :</span>
-                    <div class="flex items-center gap-1 bg-emerald-500/10 px-1 py-0.5 rounded border border-emerald-500/20">
-                        <span class="text-emerald-400 text-[11px] font-bold">{{ bullPortfolioProjections().multiplier | optionalNumber: '1.1-1' : '× ' }}</span>
-                    </div>
-                    <div class="flex items-center">
-                        <div class="flex gap-1">
-                            <span class="text-[11px] text-slate-500 font-medium uppercase">(of </span>
-                            <span class="text-[11px] text-slate-300 font-bold uppercase">{{ strategy().source_asset_currency_symbol }} {{ totalBudget() | number: '1.2-2' }}</span>
-                        </div>
-                        <span class="text-[11px] text-slate-500 font-medium uppercase">)</span>
-                    </div>
+        <div class="flex items-center justify-between gap-6">
+            <div class="flex flex-col" title="Purchased quantity at live price, plus dry powder, plus remaining schedule">
+                <div class="text-3xl font-black text-white tracking-tight">{{ effectivePerformance()?.strategyValue | optionalNumber: '1.2-2' : strategy().source_asset_currency_symbol + ' ' }}</div>
+                <div class="flex items-center gap-1 mt-1 tracking-tight text-[11px] uppercase">
+                    <span class="font-bold" [class.text-emerald-400]="(effectivePerformance()?.strategyReturnPercentage ?? 0) >= 0" [class.text-red-400]="(effectivePerformance()?.strategyReturnPercentage ?? 0) < 0">{{ effectivePerformance()?.strategyReturnPercentage | optionalNumber: '1.1-1' : ((effectivePerformance()?.strategyReturnPercentage ?? 0) >= 0 ? '+' : '') : ' %' }}</span>
+                    <span class="text-slate-500">on</span>
+                    <span class="text-slate-300 font-bold">{{ strategy().source_asset_currency_symbol }} {{ totalBudget() | number: '1.2-2' }}</span>
+                    <span class="text-slate-500">at live price</span>
                 </div>
             </div>
 
             <div class="flex gap-4">
-                <div class="flex flex-col items-end pr-4 border-r border-white/5">
+                <div class="flex flex-col items-end pr-4 border-r border-white/5" title="Nominal order bought at each due order, at live price, plus remaining schedule">
                     <span class="text-[10px] text-orange-500/70 font-bold uppercase tracking-wider mb-1">Dumb DCA</span>
-                    <span class="text-sm font-bold text-orange-400 text-right">{{ bullPortfolioProjections().standardTotalValue | optionalNumber: '1.0-0' : strategy().source_asset_currency_symbol + ' ' }}</span>
-                    <div class="text-[10px] text-slate-500 font-medium italic mt-0.5 flex flex-col items-end">
-                        <span>Average Entry</span>
-                        <span class="text-orange-500/50 font-bold">{{ bullPortfolioProjections().dumbVariancePercentage | optionalNumber: '1.1-1' : '' : '% vs Smart' }}</span>
-                    </div>
+                    <span class="text-sm font-bold text-orange-400 text-right">{{ effectivePerformance()?.standardValue | optionalNumber: '1.2-2' : strategy().source_asset_currency_symbol + ' ' }}</span>
+                    <span class="text-[10px] text-slate-500 italic mt-0.5">Smart edge</span>
+                    <span class="text-[11px] font-bold" [class.text-emerald-400]="(effectivePerformance()?.strategyEdgeVsStandard ?? 0) >= 0" [class.text-red-400]="(effectivePerformance()?.strategyEdgeVsStandard ?? 0) < 0">{{ effectivePerformance()?.strategyEdgeVsStandardPercentage | optionalNumber: '1.1-1' : ((effectivePerformance()?.strategyEdgeVsStandard ?? 0) >= 0 ? '+' : '') : ' %' }}</span>
                 </div>
-                <div class="flex flex-col items-end">
+                <div class="flex flex-col items-end" title="Whole budget bought at the first due order, at live price">
                     <span class="text-[10px] text-red-500/70 font-bold uppercase tracking-wider mb-1">Lump Sum</span>
-                    <span class="text-sm font-bold text-red-500 text-right">{{ bullPortfolioProjections().lumpSumTotalValue | optionalNumber: '1.0-0' : strategy().source_asset_currency_symbol + ' ' }}</span>
-                    <div class="text-[10px] text-slate-500 font-medium italic mt-0.5 flex flex-col items-end">
-                        <span>Max Risk Entry</span>
-                        <span class="text-red-500/50 font-bold">{{ bullPortfolioProjections().lumpSumVariancePercentage | optionalNumber: '1.1-1' : '' : '% vs Smart' }}</span>
-                    </div>
+                    <span class="text-sm font-bold text-red-400 text-right">{{ effectivePerformance()?.lumpSumValue | optionalNumber: '1.2-2' : strategy().source_asset_currency_symbol + ' ' }}</span>
+                    <span class="text-[10px] text-slate-500 italic mt-0.5">Smart edge</span>
+                    <span class="text-[11px] font-bold" [class.text-emerald-400]="(effectivePerformance()?.strategyEdgeVsLumpSum ?? 0) >= 0" [class.text-red-400]="(effectivePerformance()?.strategyEdgeVsLumpSum ?? 0) < 0">{{ effectivePerformance()?.strategyEdgeVsLumpSumPercentage | optionalNumber: '1.1-1' : ((effectivePerformance()?.strategyEdgeVsLumpSum ?? 0) >= 0 ? '+' : '') : ' %' }}</span>
                 </div>
             </div>
         </div>
 
-        <div class="grid grid-cols-3 gap-2">
-            <div class="p-2 rounded bg-black/20 border border-emerald-500/20 flex flex-col gap-0.5">
-                <span class="text-[9px] uppercase font-bold text-emerald-400/80 tracking-widest">Smart Alpha ($)</span>
-                <span class="text-sm font-semibold text-emerald-100">{{ bullPortfolioProjections().smartAlphaUsd | optionalNumber: '1.0-0' : '+ ' + strategy().source_asset_currency_symbol + ' ' }}</span>
+        <div class="grid grid-cols-2 gap-2">
+            <div class="p-2 rounded bg-black/20 border border-emerald-500/20 flex flex-col gap-0.5" title="Smart DCA value minus Dumb DCA value, at live price">
+                <span class="text-[9px] uppercase font-bold text-emerald-400/80 tracking-widest">Effective Alpha</span>
+                <span class="text-sm font-semibold text-slate-100">{{ effectivePerformance()?.strategyEdgeVsStandard | optionalNumber: '1.2-2' : strategy().source_asset_currency_symbol + ' ' }}</span>
             </div>
-            <div class="p-2 rounded bg-black/20 border border-purple-500/20 flex flex-col gap-0.5" title="Additional crypto accumulated vs standard DCA">
-                <span class="text-[9px] uppercase font-bold text-purple-400/80 tracking-widest">Extra Asset</span>
-                <div class="flex items-baseline gap-1">
-                    <span class="text-sm text-purple-400 font-bold uppercase">{{ strategy().target_asset_currency_symbol }}</span>
-                    <span class="text-sm font-semibold text-slate-100">{{ projectedSavings().cryptoAmount | optionalNumber: '1.2-6' }}</span>
+            <div class="p-2 rounded bg-black/20 border border-purple-500/20 flex flex-col gap-0.5" title="Quantity purchased minus the quantity a Dumb DCA would hold; negative while dry powder is kept">
+                <span class="text-[9px] uppercase font-bold text-purple-400/80 tracking-widest">Effective Extra Asset</span>
+                <span class="text-sm font-semibold text-slate-100">{{ effectivePerformance()?.extraQuantityVsStandard | optionalNumber: '1.2-6' : strategy().target_asset_currency_symbol + ' ' }}</span>
+            </div>
+        </div>
+
+        <div class="flex flex-col gap-2 pt-2 border-t border-white/5">
+            <span class="text-[9px] uppercase font-bold text-slate-500 tracking-widest">End of plan, projected at bull target</span>
+            <div class="grid grid-cols-3 gap-2">
+                <div class="flex flex-col">
+                    <span class="text-[9px] uppercase font-bold text-emerald-500/70">Smart DCA</span>
+                    <span class="text-sm font-bold text-slate-300">{{ bullPortfolioProjections().totalValue | optionalNumber: '1.0-0' : strategy().source_asset_currency_symbol + ' ' }}</span>
+                    <span class="text-[10px] text-slate-500">Target ROI {{ bullPortfolioProjections().multiplier | optionalNumber: '1.1-1' : '× ' }}</span>
                 </div>
-            </div>
-            <div class="p-2 rounded bg-black/20 border border-red-500/10 flex flex-col gap-0.5" title="Portfolio value if we re-test bear bottom">
-                <span class="text-[9px] uppercase font-bold text-red-400/80 tracking-widest">Bear Value</span>
-                <span class="text-sm font-semibold text-red-100">{{ bullPortfolioProjections().bearValue | optionalNumber: '1.0-0' : strategy().source_asset_currency_symbol + ' ' }}</span>
+                <div class="flex flex-col">
+                    <span class="text-[9px] uppercase font-bold text-orange-500/70">Dumb DCA</span>
+                    <span class="text-sm font-bold text-slate-300">{{ bullPortfolioProjections().standardTotalValue | optionalNumber: '1.0-0' : strategy().source_asset_currency_symbol + ' ' }}</span>
+                    <span class="text-[10px] text-slate-500">{{ bullPortfolioProjections().dumbVariancePercentage | optionalNumber: '1.1-1' : '' : '% vs Smart' }}</span>
+                </div>
+                <div class="flex flex-col">
+                    <span class="text-[9px] uppercase font-bold text-red-500/70">Lump Sum</span>
+                    <span class="text-sm font-bold text-slate-300">{{ bullPortfolioProjections().lumpSumTotalValue | optionalNumber: '1.0-0' : strategy().source_asset_currency_symbol + ' ' }}</span>
+                    <span class="text-[10px] text-slate-500">{{ bullPortfolioProjections().lumpSumVariancePercentage | optionalNumber: '1.1-1' : '' : '% vs Smart' }}</span>
+                </div>
+                <div class="flex flex-col">
+                    <span class="text-[9px] uppercase font-bold text-emerald-500/70">Smart Alpha</span>
+                    <span class="text-sm font-bold text-slate-300">{{ bullPortfolioProjections().smartAlphaUsd | optionalNumber: '1.0-0' : strategy().source_asset_currency_symbol + ' ' }}</span>
+                    <span class="text-[10px] text-slate-500">at bull target</span>
+                </div>
+                <div class="flex flex-col" title="Additional crypto accumulated vs standard DCA">
+                    <span class="text-[9px] uppercase font-bold text-purple-500/70">Extra Asset</span>
+                    <span class="text-sm font-bold text-slate-300">{{ projectedSavings().cryptoAmount | optionalNumber: '1.2-6' : strategy().target_asset_currency_symbol + ' ' }}</span>
+                    <span class="text-[10px] text-slate-500">at end of plan</span>
+                </div>
+                <div class="flex flex-col">
+                    <span class="text-[9px] uppercase font-bold text-red-500/70">Bear Value</span>
+                    <span class="text-sm font-bold text-slate-300">{{ bullPortfolioProjections().bearValue | optionalNumber: '1.0-0' : strategy().source_asset_currency_symbol + ' ' }}</span>
+                    <span class="text-[10px] text-slate-500">if bear bottom is re-tested</span>
+                </div>
             </div>
         </div>
 
@@ -190,93 +224,37 @@
 
     <div class="flex flex-col gap-4 mt-1">
         <div class="flex flex-col">
-            <div class="text-3xl font-black text-white tracking-tight">{{ strategy().source_asset_currency_symbol }} {{ yieldMetrics().realized + yieldMetrics().projectedRemaining | number: '1.2-2' }}</div>
+            <div class="text-3xl font-black text-white tracking-tight">{{ strategy().source_asset_currency_symbol }} {{ yieldMetrics().realized | number: '1.2-2' }}</div>
             <div class="flex items-center gap-1.5 mt-0.5 text-[11px] uppercase tracking-tight">
-                <span class="text-slate-500">Projected Lifetime Accrual</span>
-                <span class="text-amber-400">Active Yield</span>
+                <span class="text-amber-400">Realized Yield</span>
             </div>
         </div>
 
         <div class="grid grid-cols-2 gap-2">
-            <div class="p-2 rounded bg-black/20 border border-amber-500/20 flex flex-col gap-0.5" title="Average projected daily accrual">
+            <div class="p-2 rounded bg-black/20 border border-amber-500/20 flex flex-col gap-0.5" title="Realized yield divided by the days it was accrued over">
                 <span class="text-[9px] uppercase font-bold text-amber-400 tracking-widest">Avg Daily Yield</span>
-                <span class="text-sm font-bold text-amber-100">{{ strategy().source_asset_currency_symbol }} {{ yieldAccrualMetrics().dailyYield | number: '1.2-4' }}</span>
+                <span class="text-sm font-bold text-amber-100">{{ realizedDailyYield() | optionalNumber: '1.2-4' : strategy().source_asset_currency_symbol + ' ' }}</span>
             </div>
-            <div class="p-2 rounded bg-black/20 border border-slate-500/20 flex flex-col gap-0.5" title="Cumulative yield covers X orders">
+            <div class="p-2 rounded bg-black/20 border border-slate-500/20 flex flex-col gap-0.5" title="Realized yield covers X orders">
                 <span class="text-[9px] uppercase font-bold text-slate-400 tracking-widest">Yield Funding</span>
                 <span class="text-sm font-bold text-slate-100">+ {{ yieldAccrualMetrics().extraStepsFunded | number: '1.1-1' }} steps</span>
             </div>
         </div>
 
-        <div class="flex items-center justify-between text-[11px] pt-1">
-            <div class="flex gap-8">
-                <div class="flex flex-col">
-                    <span class="text-[9px] text-emerald-500/50 uppercase font-bold">Realized</span>
-                    <span class="text-emerald-400 font-black">{{ strategy().source_asset_currency_symbol }} {{ yieldMetrics().realized | number: '1.2-2' }}</span>
-                </div>
-                <div class="flex flex-col border-l border-white/5 pl-4">
-                    <span class="text-[9px] text-amber-500/50 uppercase font-bold">Current APY</span>
-                    <span class="text-amber-400 font-black">{{ yieldMetrics().apy | number: '1.2-2' }} %</span>
-                </div>
+        <div class="grid grid-cols-1 gap-1.5 border-t border-white/5 pt-3">
+            <span class="text-[9px] uppercase font-bold text-slate-500 tracking-widest">End of plan, projected</span>
+            <div class="flex items-center justify-between text-[11px]">
+                <span class="text-slate-500">Projected Lifetime Accrual</span>
+                <span class="text-slate-300 text-sm font-bold">{{ strategy().source_asset_currency_symbol }} {{ yieldMetrics().realized + yieldMetrics().projectedRemaining | number: '1.2-2' }}</span>
+            </div>
+            <div class="flex items-center justify-between text-[11px]">
+                <span class="text-slate-500">Projected Daily Yield</span>
+                <span class="text-slate-300 text-sm font-bold">{{ strategy().source_asset_currency_symbol }} {{ yieldAccrualMetrics().dailyYield | number: '1.2-4' }}</span>
+            </div>
+            <div class="flex items-center justify-between text-[11px]">
+                <span class="text-slate-500">Current APY</span>
+                <span class="text-amber-400 text-sm font-bold">{{ yieldMetrics().apy | number: '1.2-2' }} %</span>
             </div>
         </div>
     </div>
-</p-card>
-
-<p-card styleClass="lg:col-span-9 sm:col-span-2 h-full">
-    <ng-template pTemplate="title">
-        <div class="flex justify-between items-center">
-            <span>Effective performance</span>
-            <i class="fa fa-scale-balanced text-cyan-400"></i>
-        </div>
-    </ng-template>
-
-    @if (effectivePerformance(); as performance) {
-        <div class="flex flex-col gap-4 mt-1">
-            <div class="grid grid-cols-1 lg:grid-cols-3 gap-2">
-                <div class="p-2 rounded bg-black/20 border border-emerald-500/20 flex flex-col gap-0.5" title="Purchased quantity at live price, plus dry powder, plus remaining schedule">
-                    <span class="text-[9px] uppercase font-bold text-emerald-400/80 tracking-widest">Smart DCA</span>
-                    <span class="text-2xl font-black text-white tracking-tight">{{ strategy().source_asset_currency_symbol }} {{ performance.strategyValue | number: '1.2-2' }}</span>
-                    <span class="text-[11px] text-slate-400">PRU {{ strategy().source_asset_currency_symbol }} {{ performance.strategyAverageUnitPrice | number: '1.0-0' }}</span>
-                </div>
-                <div class="p-2 rounded bg-black/20 border border-orange-500/20 flex flex-col gap-0.5" title="Nominal order bought at each due order, at live price, plus remaining schedule">
-                    <span class="text-[9px] uppercase font-bold text-orange-400/80 tracking-widest">Dumb DCA</span>
-                    <span class="text-2xl font-black text-orange-300 tracking-tight">{{ strategy().source_asset_currency_symbol }} {{ performance.standardValue | number: '1.2-2' }}</span>
-                    <span class="text-[11px] text-slate-400">PRU {{ strategy().source_asset_currency_symbol }} {{ performance.standardAverageUnitPrice | number: '1.0-0' }}</span>
-                    <span class="text-[11px] font-bold" [class.text-emerald-400]="performance.strategyEdgeVsStandard >= 0" [class.text-red-400]="performance.strategyEdgeVsStandard < 0">Smart {{ performance.strategyEdgeVsStandard >= 0 ? '+' : '' }}{{ performance.strategyEdgeVsStandard | number: '1.2-2' }} ({{ performance.strategyEdgeVsStandard >= 0 ? '+' : '' }}{{ performance.strategyEdgeVsStandardPercentage | number: '1.1-1' }} %)</span>
-                </div>
-                <div class="p-2 rounded bg-black/20 border border-red-500/20 flex flex-col gap-0.5" title="Whole budget bought at the first due order, at live price">
-                    <span class="text-[9px] uppercase font-bold text-red-400/80 tracking-widest">Lump Sum</span>
-                    <span class="text-2xl font-black text-red-300 tracking-tight">{{ strategy().source_asset_currency_symbol }} {{ performance.lumpSumValue | number: '1.2-2' }}</span>
-                    <span class="text-[11px] text-slate-400">&nbsp;</span>
-                    <span class="text-[11px] font-bold" [class.text-emerald-400]="performance.strategyEdgeVsLumpSum >= 0" [class.text-red-400]="performance.strategyEdgeVsLumpSum < 0">Smart {{ performance.strategyEdgeVsLumpSum >= 0 ? '+' : '' }}{{ performance.strategyEdgeVsLumpSum | number: '1.2-2' }} ({{ performance.strategyEdgeVsLumpSum >= 0 ? '+' : '' }}{{ performance.strategyEdgeVsLumpSumPercentage | number: '1.1-1' }} %)</span>
-                </div>
-            </div>
-
-            <div class="flex flex-wrap items-center gap-8 text-[11px] pt-1 border-t border-white/5">
-                <div class="flex flex-col">
-                    <span class="text-[9px] text-blue-500/50 uppercase font-bold">Deployed</span>
-                    <span class="text-blue-300/80 font-black">{{ strategy().source_asset_currency_symbol }} {{ performance.deployedAmount | number: '1.2-2' }}</span>
-                </div>
-                <div class="flex flex-col border-l border-white/5 pl-4">
-                    <span class="text-[9px] text-emerald-500/50 uppercase font-bold">Dry Powder</span>
-                    <span class="text-emerald-400 font-black">{{ strategy().source_asset_currency_symbol }} {{ performance.reserveAmount | number: '1.2-2' }}</span>
-                </div>
-                <div class="flex flex-col border-l border-white/5 pl-4">
-                    <span class="text-[9px] text-slate-500 uppercase font-bold">Remaining Schedule</span>
-                    <span class="text-slate-300 font-black">{{ strategy().source_asset_currency_symbol }} {{ performance.remainingScheduleAmount | number: '1.2-2' }}</span>
-                </div>
-                <div class="flex flex-col border-l border-white/5 pl-4">
-                    <span class="text-[9px] text-slate-500 uppercase font-bold">Budget</span>
-                    <span class="text-slate-300 font-black">{{ strategy().source_asset_currency_symbol }} {{ performance.totalBudget | number: '1.2-2' }}</span>
-                </div>
-                <div class="flex flex-col border-l border-white/5 pl-4">
-                    <span class="text-[9px] text-blue-500/50 uppercase font-bold">Live Price</span>
-                    <span class="text-blue-300/80 font-black">{{ strategy().source_asset_currency_symbol }} {{ performance.marketPrice | number: '1.0-0' }}</span>
-                </div>
-            </div>
-        </div>
-    } @else {
-        <div class="text-[11px] text-slate-500 mt-1">No executed order yet</div>
-    }
 </p-card>
