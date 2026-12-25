@@ -12,6 +12,7 @@ from typing import Optional
 
 from src.configuration.config import settings
 from src.integrations.telegram.telegram_client import send_alert
+from src.logging.secret_masking import mask_secrets
 
 _incident_forwarding_lock = threading.Lock()
 _last_incident_sent_at_by_fingerprint: dict[str, float] = {}
@@ -43,8 +44,8 @@ def forward_incident_to_telegram(
     if _incident_forwarding_active:
         return
 
-    normalized_title = title.strip()
-    normalized_body = _truncate_incident_body(_escape_html_incident_body(body.strip()))
+    normalized_title = mask_secrets(title.strip())
+    normalized_body = _truncate_incident_body(_escape_html_incident_body(mask_secrets(body.strip())))
     if not normalized_title or not normalized_body:
         return
 

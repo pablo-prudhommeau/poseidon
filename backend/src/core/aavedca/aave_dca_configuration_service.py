@@ -3,6 +3,7 @@ from __future__ import annotations
 import logging
 
 from eth_account import Account
+from eth_utils import ValidationError
 
 from src.configuration.config import Settings
 from src.core.aavedca.aave_dca_structures import AaveDcaConfigurationError
@@ -90,7 +91,8 @@ def _validate_evm_wallet_derivation(wallet_mnemonic: str, wallet_derivation_inde
             wallet_mnemonic,
             account_path=f"m/44'/60'/0'/0/{wallet_derivation_index}",
         )
-    except ValueError as exception:
+    except (ValueError, ValidationError):
+        # The library copies the mnemonic into its error, so neither its message nor its chain is kept.
         raise AaveDcaConfigurationError(
-            f"{AAVE_DCA_WALLET_MNEMONIC_ENVIRONMENT_VARIABLE} is invalid for EVM wallet derivation — {exception}",
-        ) from exception
+            f"{AAVE_DCA_WALLET_MNEMONIC_ENVIRONMENT_VARIABLE} is invalid for EVM wallet derivation",
+        ) from None

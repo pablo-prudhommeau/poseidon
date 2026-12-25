@@ -7,6 +7,7 @@ import time
 from typing import Optional
 
 from src.logging.logging_gzip_timed_rotating_handler import PoseidonGzipTimedRotatingFileHandler
+from src.logging.secret_masking import mask_secrets
 
 console_color_codes = {
     "RESET": "\033[0m",
@@ -142,7 +143,7 @@ class PoseidonColorFormatter(logging.Formatter):
         if log_record.exc_info:
             formatted_line = f"{formatted_line}\n{self.formatException(log_record.exc_info)}"
 
-        return formatted_line
+        return mask_secrets(formatted_line)
 
 
 def _resolve_application_settings():

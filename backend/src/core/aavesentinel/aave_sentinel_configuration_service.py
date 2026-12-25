@@ -57,7 +57,8 @@ def _validate_evm_wallet_derivation(wallet_mnemonic: str, wallet_derivation_inde
             wallet_mnemonic,
             account_path=f"m/44'/60'/0'/0/{wallet_derivation_index}",
         )
-    except Exception as exception:
+    except Exception:
+        # The library copies the mnemonic into its error, so neither its message nor its chain is kept.
         raise AaveSentinelConfigurationError(
-            f"{AAVE_SENTINEL_WALLET_MNEMONIC_ENVIRONMENT_VARIABLE} is invalid for EVM wallet derivation — {exception}",
-        ) from exception
+            f"{AAVE_SENTINEL_WALLET_MNEMONIC_ENVIRONMENT_VARIABLE} is invalid for EVM wallet derivation",
+        ) from None

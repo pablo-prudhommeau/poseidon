@@ -13,6 +13,7 @@ from src.integrations.telegram.telegram_structures import (
     TelegramUpdate,
 )
 from src.logging.logger import get_application_logger
+from src.logging.secret_masking import mask_secrets
 
 logger = get_application_logger(__name__)
 
@@ -85,7 +86,7 @@ def send_html_message(
 
     message_payload = TelegramMessagePayload(
         chat_id=settings.TELEGRAM_CHAT_ID,
-        text=text,
+        text=mask_secrets(text),
         parse_mode="HTML",
         disable_web_page_preview=True,
         reply_markup=reply_markup,
@@ -120,7 +121,7 @@ def edit_message_text(
     payload: dict[str, object] = {
         "chat_id": settings.TELEGRAM_CHAT_ID,
         "message_id": message_id,
-        "text": text,
+        "text": mask_secrets(text),
         "parse_mode": "HTML",
         "reply_markup": reply_markup.model_dump(exclude_none=True) if reply_markup else None,
     }
