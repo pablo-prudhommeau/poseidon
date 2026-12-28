@@ -43,8 +43,10 @@ class PoseidonGzipTimedRotatingFileHandler(TimedRotatingFileHandler):
             if rotated_log_suffix.endswith(compressed_archive_extension):
                 rotated_log_suffix = rotated_log_suffix[: -len(compressed_archive_extension)]
 
-            if self.extMatch.match(rotated_log_suffix):
-                rotated_log_file_paths.append(os.path.join(log_directory_path, directory_entry))
+            # A directory cannot be removed as a file: its failed removal would block every later rotation.
+            rotated_log_file_path = os.path.join(log_directory_path, directory_entry)
+            if self.extMatch.match(rotated_log_suffix) and os.path.isfile(rotated_log_file_path):
+                rotated_log_file_paths.append(rotated_log_file_path)
 
         if len(rotated_log_file_paths) < self.backupCount:
             return []
