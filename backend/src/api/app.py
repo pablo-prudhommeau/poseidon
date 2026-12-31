@@ -22,6 +22,7 @@ from src.core.jobs.job_structures import ApiStatusResponse
 from src.core.jobs.orchestrator import read_background_jobs_runtime_status, start_background_jobs, stop_background_jobs
 from src.core.trading.cache.trading_cache_rebuilders import register_trading_rebuilders
 from src.core.trading.shadowing.cache.trading_shadowing_cache_rebuilders import register_trading_shadowing_rebuilders
+from src.integrations.outages.provider_outage_tracker import provider_outage_tracker
 from src.logging.application_exception_hooks import install_asyncio_unhandled_exception_handler
 from src.logging.logger import get_application_logger, initialize_application_logging
 from src.persistence.database_migration_manager import run_database_migrations
@@ -123,6 +124,8 @@ def create_app() -> FastAPI:
 
         if settings.DATABASE_AUTO_MIGRATE:
             await asyncio.to_thread(run_database_migrations)
+
+        await asyncio.to_thread(provider_outage_tracker.restore_open_outages)
 
         websocket_manager.attach_current_event_loop()
 

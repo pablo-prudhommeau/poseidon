@@ -2,11 +2,12 @@ from __future__ import annotations
 
 import asyncio
 import time
+from contextlib import AbstractContextManager, nullcontext
 from typing import Any, Final, Optional
 
 from aiohttp import ClientError, ClientResponseError
 from eth_typing import URI
-from web3 import AsyncWeb3, Web3
+from web3 import AsyncWeb3, HTTPProvider, Web3
 from web3._utils.http_session_manager import HTTPSessionManager
 from web3.middleware import ExtraDataToPOAMiddleware
 from web3.providers.async_base import AsyncJSONBaseProvider
@@ -18,12 +19,15 @@ from src.integrations.blockchain.evm.blockchain_evm_structures import (
     BlockchainEvmRpcEndpoint,
     BlockchainEvmRpcEndpointRateLimitState,
 )
+from src.integrations.outages.external_provider_structures import RPC_PROVIDER_BY_BLOCKCHAIN_NETWORK
+from src.integrations.outages.provider_outage_tracker import observe_provider_call, report_provider_failure
 from src.logging.logger import get_application_logger
 
 logger = get_application_logger(__name__)
 
 _EVM_RPC_REQUEST_TIMEOUT_SECONDS: Final[float] = 10.0
 _TRANSIENT_RPC_FAILURE_COOLDOWN_SECONDS: Final[float] = 5.0
+_TRANSACTION_BROADCAST_METHODS: Final[frozenset[str]] = frozenset({"eth_sendRawTransaction"})
 _NON_HISTORICAL_BLOCK_TAGS: Final[frozenset[str]] = frozenset({
     "latest",
     "pending",
@@ -302,7 +306,31 @@ def resolve_rpc_url_for_chain(chain: BlockchainNetwork) -> str:
             chain.value,
         )
 
-    raise ConnectionError(f"[BLOCKCHAIN][RPC][REGISTRY] No reachable RPC endpoint found for chain {chain.value}")
+    raise _build_unreachable_rpc_error(chain)
+
+
+def _build_unreachable_rpc_error(chain: BlockchainNetwork) -> ConnectionError:
+    unreachable_error = ConnectionError(
+        f"[BLOCKCHAIN][RPC][REGISTRY] No reachable RPC endpoint found for chain {chain.value}",
+    )
+    report_provider_failure(RPC_PROVIDER_BY_BLOCKCHAIN_NETWORK[chain], unreachable_error)
+    return unreachable_error
+
+
+def _observe_rpc_request(chain: BlockchainNetwork, method: str) -> AbstractContextManager[None]:
+    if method in _TRANSACTION_BROADCAST_METHODS:
+        return nullcontext()
+    return observe_provider_call(RPC_PROVIDER_BY_BLOCKCHAIN_NETWORK[chain])
+
+
+class ObservedHttpProvider(HTTPProvider):
+    def __init__(self, blockchain_network: BlockchainNetwork, rpc_url: str, timeout_seconds: float) -> None:
+        super().__init__(rpc_url, request_kwargs={"timeout": timeout_seconds})
+        self._blockchain_network = blockchain_network
+
+    def make_request(self, method: RPCEndpoint, params: Any) -> RPCResponse:
+        with _observe_rpc_request(self._blockchain_network, method):
+            return super().make_request(method, params)
 
 
 def resolve_web3_provider_for_chain(chain: BlockchainNetwork) -> Optional[Web3]:
@@ -316,7 +344,7 @@ def resolve_web3_provider_for_chain(chain: BlockchainNetwork) -> Optional[Web3]:
         logger.warning("[BLOCKCHAIN][RPC][REGISTRY] Cannot resolve any RPC for chain %s", chain.value)
         return None
 
-    provider = Web3(Web3.HTTPProvider(rpc_url, request_kwargs={"timeout": 10}))
+    provider = Web3(ObservedHttpProvider(chain, rpc_url, timeout_seconds=10))
     _inject_poa_middleware_if_required(chain, provider)
     _resolved_web3_provider_cache[chain] = provider
     return provider
@@ -373,7 +401,7 @@ def resolve_async_web3_provider_for_chain(chain: BlockchainNetwork) -> AsyncWeb3
     rpc_endpoints = _collect_rpc_endpoints_for_chain(chain)
     if len(rpc_endpoints) == 0:
         logger.warning("[BLOCKCHAIN][RPC][REGISTRY] Cannot resolve any RPC for chain %s", chain.value)
-        raise ConnectionError(f"[BLOCKCHAIN][RPC][REGISTRY] No reachable RPC endpoint found for chain {chain.value}")
+        raise _build_unreachable_rpc_error(chain)
 
     rotating_provider = RateLimitedRotatingAsyncHttpProvider(
         blockchain_network=chain,
@@ -419,6 +447,10 @@ class RateLimitedRotatingAsyncHttpProvider(AsyncJSONBaseProvider):
         self._last_successful_rpc_url: Optional[str] = None
 
     async def make_request(self, method: RPCEndpoint, params: Any) -> RPCResponse:
+        with _observe_rpc_request(self._blockchain_network, method):
+            return await self._make_request_with_rotation(method, params)
+
+    async def _make_request_with_rotation(self, method: RPCEndpoint, params: Any) -> RPCResponse:
         requires_historical_state = _request_targets_historical_block(params)
         request_data = self.encode_rpc_request(method, params)
         excluded_rpc_urls: set[str] = set()

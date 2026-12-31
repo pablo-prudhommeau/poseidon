@@ -115,3 +115,22 @@ def test_rotated_log_file_is_gzipped_on_rollover(tmp_path: Path) -> None:
     with gzip.open(gzip_archive_paths[0], "rt", encoding="utf-8") as compressed_archive_file:
         archive_content = compressed_archive_file.read()
     assert "rotation trigger message" in archive_content
+
+
+def test_rollover_ignores_a_directory_named_like_an_archive(tmp_path: Path) -> None:
+    log_file_path = tmp_path / "poseidon.log"
+    log_file_path.write_text("active log line\n", encoding="utf-8")
+    stray_directory_path = tmp_path / "poseidon.log.2026-06-01"
+    stray_directory_path.mkdir()
+    oldest_archive_path = tmp_path / "poseidon.log.2026-06-02.gz"
+    oldest_archive_path.write_bytes(b"archive")
+    handler = create_timed_rotating_handler(log_file_path=log_file_path, backup_count=1)
+    handler.rolloverAt = int(time.time()) - 1
+
+    handler.doRollover()
+    handler.close()
+
+    assert handler.rolloverAt > time.time()
+    assert stray_directory_path.is_dir()
+    assert oldest_archive_path.exists() is False
+    assert len(list(tmp_path.glob("poseidon.log.*.gz"))) == 1

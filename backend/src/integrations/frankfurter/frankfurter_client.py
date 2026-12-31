@@ -10,6 +10,8 @@ from src.integrations.frankfurter.frankfurter_constants import (
     FRANKFURTER_LATEST_USD_TO_EURO_URL,
 )
 from src.integrations.frankfurter.frankfurter_structures import FrankfurterExchangeRateResponse
+from src.integrations.outages.external_provider_structures import ExternalProvider
+from src.integrations.outages.provider_outage_tracker import observe_provider_call
 from src.logging.logger import get_application_logger
 
 logger = get_application_logger(__name__)
@@ -30,8 +32,9 @@ class FrankfurterClient:
         )
         try:
             http_client = await self._get_http_client()
-            response = await http_client.get(request_url)
-            response.raise_for_status()
+            with observe_provider_call(ExternalProvider.FRANKFURTER):
+                response = await http_client.get(request_url)
+                response.raise_for_status()
             response_payload = FrankfurterExchangeRateResponse.model_validate(response.json())
             if response_payload.rates.USD is None:
                 raise RuntimeError(f"Frankfurter response missing USD rate for date {exchange_rate_date}")
@@ -53,8 +56,9 @@ class FrankfurterClient:
     async def fetch_usd_to_euro_latest_rate(self) -> float:
         try:
             http_client = await self._get_http_client()
-            response = await http_client.get(FRANKFURTER_LATEST_USD_TO_EURO_URL)
-            response.raise_for_status()
+            with observe_provider_call(ExternalProvider.FRANKFURTER):
+                response = await http_client.get(FRANKFURTER_LATEST_USD_TO_EURO_URL)
+                response.raise_for_status()
             response_payload = FrankfurterExchangeRateResponse.model_validate(response.json())
             if response_payload.rates.EUR is None:
                 raise RuntimeError("Frankfurter response missing EUR rate")

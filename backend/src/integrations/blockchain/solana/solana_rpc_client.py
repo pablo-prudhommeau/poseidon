@@ -27,6 +27,8 @@ from src.integrations.blockchain.solana.solana_structures import (
     SolanaWalletTokenAccountSnapshot,
 )
 from src.integrations.blockchain.solana.solana_structures import SolanaRpcFailureReason
+from src.integrations.outages.external_provider_structures import ExternalProvider
+from src.integrations.outages.provider_outage_tracker import observe_provider_call
 from src.logging.logger import get_application_logger
 
 logger = get_application_logger(__name__)
@@ -145,6 +147,13 @@ def solana_rpc_post(rpc_url: str, payload: dict) -> dict:
 
 
 def execute_solana_rpc_with_endpoint_fallbacks(rpc_url: str, payload: dict) -> dict:
+    if payload.get("method") == "sendTransaction":
+        return _execute_solana_rpc_on_available_endpoint(rpc_url, payload)
+    with observe_provider_call(ExternalProvider.RPC_SOLANA):
+        return _execute_solana_rpc_on_available_endpoint(rpc_url, payload)
+
+
+def _execute_solana_rpc_on_available_endpoint(rpc_url: str, payload: dict) -> dict:
     rpc_method = str(payload.get("method", "unknown"))
     candidate_urls: list[str] = [rpc_url]
     for fallback_url in list_fallback_rpc_urls_for_chain(BlockchainNetwork.SOLANA, rpc_url):

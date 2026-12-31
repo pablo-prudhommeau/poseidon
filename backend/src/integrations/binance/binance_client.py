@@ -11,6 +11,8 @@ from src.integrations.binance.binance_structures import (
     ExponentialMovingAverageAndPrice,
     CandlestickData
 )
+from src.integrations.outages.external_provider_structures import ExternalProvider
+from src.integrations.outages.provider_outage_tracker import observe_provider_call
 from src.logging.logger import get_application_logger
 
 logger = get_application_logger(__name__)
@@ -33,8 +35,9 @@ async def fetch_exponential_moving_average_and_price(
 
     try:
         async with httpx.AsyncClient() as client:
-            response = await client.get(url, params=query_parameters, timeout=10.0)
-            response.raise_for_status()
+            with observe_provider_call(ExternalProvider.BINANCE):
+                response = await client.get(url, params=query_parameters, timeout=10.0)
+                response.raise_for_status()
             payload = response.json()
     except Exception as exception:
         logger.exception("[BINANCE][CLIENT][EMA] Failed to retrieve data for %s: %s", symbol, exception)
@@ -100,8 +103,9 @@ async def fetch_bulk_historical_candlesticks(
                     convert_epoch_to_local_datetime(current_start_time_milliseconds).astimezone(tz=start_time.tzinfo).isoformat()
                 )
 
-                response = await client.get(url, params=query_parameters, timeout=15.0)
-                response.raise_for_status()
+                with observe_provider_call(ExternalProvider.BINANCE):
+                    response = await client.get(url, params=query_parameters, timeout=15.0)
+                    response.raise_for_status()
                 payload = response.json()
 
                 if not payload:

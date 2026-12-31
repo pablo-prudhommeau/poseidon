@@ -16,6 +16,7 @@ from src.core.trading.trading_structures import TradingConfigurationError
 from src.core.utils.symbol_utils import get_currency_symbol
 from src.integrations.blockchain.blockchain_exceptions import BlockchainRpcUnavailableError
 from src.integrations.blockchain.blockchain_rpc_registry import (
+    ObservedHttpProvider,
     invalidate_rpc_cache_for_chain,
     resolve_rpc_url_for_chain,
     resolve_web3_provider_for_chain,
@@ -116,8 +117,8 @@ def _fetch_solana_native_balance(rpc_url: str, wallet_address: str) -> float:
     return float(lamports) / 10 ** 9
 
 
-def _fetch_evm_stablecoin_balance(rpc_url: str, wallet_address: str, token_address: str) -> float:
-    web3_client = Web3(Web3.HTTPProvider(rpc_url, request_kwargs={"timeout": 10}))
+def _fetch_evm_stablecoin_balance(blockchain: BlockchainNetwork, rpc_url: str, wallet_address: str, token_address: str) -> float:
+    web3_client = Web3(ObservedHttpProvider(blockchain, rpc_url, timeout_seconds=10))
 
     erc20_abi = [
         {
@@ -143,8 +144,8 @@ def _fetch_evm_stablecoin_balance(rpc_url: str, wallet_address: str, token_addre
     return float(balance_wei) / (10 ** decimals)
 
 
-def _fetch_evm_native_balance(rpc_url: str, wallet_address: str) -> float:
-    web3_client = Web3(Web3.HTTPProvider(rpc_url, request_kwargs={"timeout": 10}))
+def _fetch_evm_native_balance(blockchain: BlockchainNetwork, rpc_url: str, wallet_address: str) -> float:
+    web3_client = Web3(ObservedHttpProvider(blockchain, rpc_url, timeout_seconds=10))
     balance_wei = web3_client.eth.get_balance(Web3.to_checksum_address(wallet_address))
     return float(balance_wei) / 10 ** 18
 
@@ -208,14 +209,15 @@ def fetch_stablecoin_balance_for_blockchain(
                 native_token_balance_raw = wallet_context.native_token_balance_raw
                 native_token_balance_usd = wallet_context.native_token_balance_usd
             else:
-                balance_raw = _fetch_evm_stablecoin_balance(rpc_url, wallet_address, stablecoin_address)
-                native_token_balance_raw = _fetch_evm_native_balance(rpc_url, wallet_address)
+                balance_raw = _fetch_evm_stablecoin_balance(blockchain, rpc_url, wallet_address, stablecoin_address)
+                native_token_balance_raw = _fetch_evm_native_balance(blockchain, rpc_url, wallet_address)
 
             fetch_succeeded = True
             break
         except (ConnectionError, BlockchainRpcUnavailableError) as exception:
             invalidate_rpc_cache_for_chain(blockchain)
             last_connection_error = ConnectionError(str(exception))
+            last_connection_error.__cause__ = exception
             logger.debug("[BLOCKCHAIN][FREE_CASH] RPC failure (%s), retrying %d/%d...", exception, attempt + 1, max_retries)
         except Exception as exception:
             invalidate_rpc_cache_for_chain(blockchain)

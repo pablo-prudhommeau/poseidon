@@ -17,6 +17,8 @@ from src.integrations.jupiter.jupiter_structures import (
     JupiterSwapRequest,
     JupiterSwapResponse,
 )
+from src.integrations.outages.external_provider_structures import ExternalProvider
+from src.integrations.outages.provider_outage_tracker import observe_provider_call
 from src.logging.logger import get_application_logger
 
 logger = get_application_logger(__name__)
@@ -60,8 +62,9 @@ def fetch_jupiter_quote(
 
     try:
         with httpx.Client(timeout=request_timeout) as http_client:
-            http_response = http_client.get(JUPITER_QUOTE_API_URL, params=query_parameters)
-            http_response.raise_for_status()
+            with observe_provider_call(ExternalProvider.JUPITER):
+                http_response = http_client.get(JUPITER_QUOTE_API_URL, params=query_parameters)
+                http_response.raise_for_status()
             response_payload = http_response.json()
             logger.info("[JUPITER][CLIENT][QUOTE][SUCCESS] Successfully retrieved quote from %s to %s", input_mint, output_mint)
             return JupiterQuoteResponse.model_validate(response_payload)
@@ -105,8 +108,9 @@ def fetch_jupiter_swap_transaction(
 
     try:
         with httpx.Client(timeout=request_timeout) as http_client:
-            http_response = http_client.post(JUPITER_SWAP_API_URL, json=request_payload)
-            http_response.raise_for_status()
+            with observe_provider_call(ExternalProvider.JUPITER):
+                http_response = http_client.post(JUPITER_SWAP_API_URL, json=request_payload)
+                http_response.raise_for_status()
             response_payload = http_response.json()
             swap_response = JupiterSwapResponse.model_validate(response_payload)
             logger.info("[JUPITER][CLIENT][SWAP][SUCCESS] Successfully retrieved swap transaction")

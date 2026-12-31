@@ -29,6 +29,7 @@ class AaveSentinelService:
     def __init__(self) -> None:
         self.is_running: bool = False
         self._notification_service: Optional[AaveSentinelNotificationService] = None
+        self._transaction_poll_task: Optional[asyncio.Task[None]] = None
 
     @property
     def notification_service(self) -> AaveSentinelNotificationService:
@@ -71,8 +72,6 @@ class AaveSentinelService:
                 )
 
                 if should_run_monitoring_cycle:
-                    await poll_transaction_fingerprint_and_invalidate_capital_flow_if_changed()
-
                     current_position_snapshot = await build_aave_sentinel_position_payload()
                     aave_sentinel_state_cache.update_position_snapshot(position_snapshot=current_position_snapshot)
                     cache_invalidator.touch(CacheRealm.AAVE_SENTINEL_POSITION)
@@ -86,6 +85,7 @@ class AaveSentinelService:
                         await self._notification_service.evaluate_risk_and_notify(
                             position_snapshot=current_position_snapshot,
                         )
+                    self._start_transaction_poll()
             except BlockchainRpcRateLimitedError:
                 logger.warning(
                     "[AAVESENTINEL][LIFECYCLE] Monitoring cycle skipped because the RPC endpoint is rate limited",
@@ -95,8 +95,21 @@ class AaveSentinelService:
 
             await asyncio.sleep(settings.TELEGRAM_POLL_INTERVAL_SECONDS)
 
+    def _start_transaction_poll(self) -> None:
+        if self._transaction_poll_task is not None and not self._transaction_poll_task.done():
+            return
+        self._transaction_poll_task = asyncio.create_task(self._poll_transactions())
+
+    async def _poll_transactions(self) -> None:
+        try:
+            await poll_transaction_fingerprint_and_invalidate_capital_flow_if_changed()
+        except Exception as exception:
+            logger.exception("[AAVESENTINEL][LIFECYCLE] Transaction poll failed: %s", exception)
+
     async def stop(self) -> None:
         self.is_running = False
+        if self._transaction_poll_task is not None:
+            self._transaction_poll_task.cancel()
         if self._notification_service is not None:
             await self._notification_service.close()
         logger.info("[AAVESENTINEL][LIFECYCLE] Sentinel shutdown sequence completed")

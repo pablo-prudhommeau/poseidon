@@ -14,6 +14,7 @@ from src.integrations.http.http_retry_helpers import (
     send_with_single_transient_retry,
 )
 from src.integrations.routescan.routescan_client import RoutescanClient
+from src.integrations.outages.external_provider_structures import ExternalProvider
 
 REQUEST_URL: str = "https://api.example.test/resource"
 SECRET_API_KEY: str = "secret-api-key-value"
@@ -51,7 +52,9 @@ def _run_with_sleep_mock(
         try:
             returned_response = asyncio.run(
                 send_with_single_transient_retry(
-                    send_request=send_request, request_label="Example resource"
+                    send_request=send_request,
+                    request_label="Example resource",
+                    provider=ExternalProvider.ROUTESCAN,
                 ),
             )
         except httpx.HTTPError as error:

@@ -252,11 +252,12 @@ def _validate_evm_wallet_derivation(
         Account.enable_unaudited_hdwallet_features()
         derivation_path = f"m/44'/60'/0'/0/{wallet_derivation_index}"
         Account.from_mnemonic(mnemonic=wallet_mnemonic, account_path=derivation_path)
-    except Exception as exception:
+    except Exception:
+        # The library copies the mnemonic into its error, so neither its message nor its chain is kept.
         raise TradingConfigurationError(
             f"{TRADING_WALLET_MNEMONIC_ENVIRONMENT_VARIABLE} is invalid for EVM wallet derivation "
-            f"on '{blockchain_network.value}' — {exception}",
-        ) from exception
+            f"on '{blockchain_network.value}'",
+        ) from None
 
 
 def resolve_stablecoin_address_environment_variable_name(blockchain_network: BlockchainNetwork) -> str:

@@ -41,6 +41,7 @@ from src.integrations.dexscreener.dexscreener_utils import (
     split_token_addresses_into_chunks,
 )
 from src.integrations.http.http_retry_helpers import send_with_single_transient_retry
+from src.integrations.outages.external_provider_structures import ExternalProvider
 from src.logging.logger import get_application_logger
 
 logger = get_application_logger(__name__)
@@ -72,6 +73,7 @@ async def _http_get_json(
     response = await send_with_single_transient_retry(
         send_request=lambda: client.get(url, timeout=HTTP_TIMEOUT_SECONDS),
         request_label=f"DexScreener {httpx.URL(url).path.rsplit('/', 1)[0]}",
+        provider=ExternalProvider.DEXSCREENER,
     )
     try:
         return response.json()
