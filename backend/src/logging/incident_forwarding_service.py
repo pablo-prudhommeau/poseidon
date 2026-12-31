@@ -11,6 +11,7 @@ from types import TracebackType
 from typing import Optional
 
 from src.configuration.config import settings
+from src.integrations.outages.provider_failure_helpers import is_provider_failure_log_record
 from src.integrations.telegram.telegram_client import send_alert
 from src.logging.secret_masking import mask_secrets
 
@@ -195,7 +196,7 @@ def _should_suppress_log_record_for_incident_forwarding(log_record: logging.LogR
     for suppressed_prefix in _SUPPRESSED_LOGGER_NAME_PREFIXES:
         if logger_name.startswith(suppressed_prefix):
             return True
-    return False
+    return is_provider_failure_log_record(log_record)
 
 
 def _format_log_record_body(log_record: logging.LogRecord) -> str:

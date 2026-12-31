@@ -8,6 +8,7 @@ from web3 import Web3
 
 from src.configuration.config import settings
 from src.integrations.http.http_retry_helpers import send_with_single_transient_retry
+from src.integrations.outages.external_provider_structures import ExternalProvider
 from src.integrations.routescan.routescan_constants import (
     ROUTESCAN_AVALANCHE_ETHERSCAN_API_URL,
     ROUTESCAN_END_BLOCK,
@@ -135,6 +136,7 @@ class RoutescanClient:
                         params=request_parameters,
                     ),
                     request_label=f"Routescan {account_action.value} page {current_page_number}",
+                    provider=ExternalProvider.ROUTESCAN,
                 )
                 response_payload = response.json()
                 raw_result = response_payload.get("result")
@@ -170,6 +172,7 @@ class RoutescanClient:
                     params=self._cache_busting_parameters(request_parameters),
                 ),
                 request_label=f"Routescan {request_parameters['action']}",
+                provider=ExternalProvider.ROUTESCAN,
             )
             response_payload = response.json()
             if not isinstance(response_payload, dict):

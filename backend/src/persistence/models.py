@@ -378,3 +378,14 @@ class TradingCortexModelManifest(DatabaseBaseModel):
 
     def __repr__(self) -> str:
         return f"<TradingCortexModelManifest version={self.model_version} role={self.model_role} active={self.is_active}>"
+
+class ProviderOutageRecord(DatabaseBaseModel):
+    __tablename__ = "provider_outages"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    provider: Mapped[str] = mapped_column(String(32), nullable=False, index=True)
+    started_at: Mapped[datetime] = mapped_column(nullable=False)
+    last_failure_at: Mapped[datetime] = mapped_column(nullable=False)
+    ended_at: Mapped[Optional[datetime]] = mapped_column(nullable=True)
+    failed_call_count: Mapped[int] = mapped_column(Integer, nullable=False)
+    successful_call_count: Mapped[int] = mapped_column(Integer, nullable=False)

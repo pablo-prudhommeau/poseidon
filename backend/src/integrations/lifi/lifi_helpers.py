@@ -16,6 +16,8 @@ from src.integrations.lifi.lifi_structures import (
     LifiTransactionRequest,
     LifiTransactionRequestRejectedError,
 )
+from src.integrations.outages.external_provider_structures import ExternalProvider
+from src.integrations.outages.provider_outage_tracker import observe_provider_call
 from src.logging.logger import get_application_logger
 
 logger = get_application_logger(__name__)
@@ -136,11 +138,12 @@ def execute_http_get_json(endpoint_url: str, query_parameters: dict[str, object]
 
     try:
         with httpx.Client(timeout=request_timeout, headers=build_lifi_http_headers()) as http_client:
-            http_response = http_client.get(
-                endpoint_url,
-                params=enrich_lifi_query_parameters(query_parameters),
-            )
-            http_response.raise_for_status()
+            with observe_provider_call(ExternalProvider.LIFI):
+                http_response = http_client.get(
+                    endpoint_url,
+                    params=enrich_lifi_query_parameters(query_parameters),
+                )
+                http_response.raise_for_status()
             response_payload = http_response.json()
             logger.debug("[LIFI][HTTP][GET][SUCCESS] Successfully retrieved and parsed JSON payload from %s", endpoint_url)
             return cast(dict[str, object], response_payload)

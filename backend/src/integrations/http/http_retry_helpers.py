@@ -12,12 +12,23 @@ from src.integrations.http.http_retry_constants import (
     HTTP_TRANSIENT_RETRY_DELAY_SECONDS,
     HTTP_TRANSIENT_TRANSPORT_ERRORS,
 )
+from src.integrations.outages.external_provider_structures import ExternalProvider
+from src.integrations.outages.provider_outage_tracker import observe_provider_call
 from src.logging.logger import get_application_logger
 
 logger = get_application_logger(__name__)
 
 
 async def send_with_single_transient_retry(
+    send_request: Callable[[], Awaitable[httpx.Response]],
+    request_label: str,
+    provider: ExternalProvider,
+) -> httpx.Response:
+    with observe_provider_call(provider):
+        return await _send_with_retry(send_request=send_request, request_label=request_label)
+
+
+async def _send_with_retry(
     send_request: Callable[[], Awaitable[httpx.Response]],
     request_label: str,
 ) -> httpx.Response:
