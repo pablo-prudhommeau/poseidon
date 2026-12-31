@@ -47,6 +47,7 @@ def test_compute_aave_dca_native_gas_requirement_adds_the_reserve_to_the_orders_
         max_fee_per_gas_wei=15_000_000_000,
         wallet_balance_avax=1.0,
         minimum_reserve_avax=0.05,
+        gas_units_per_order=AAVE_DCA_ORDER_ESTIMATED_GAS_UNITS,
     )
     assert native_gas_requirement.estimated_gas_cost_avax == pytest.approx(20 * 1_940_000 * 15e-9)
     assert native_gas_requirement.required_balance_avax == pytest.approx(0.582 + 0.05)
@@ -60,6 +61,7 @@ def test_compute_aave_dca_native_gas_requirement_reports_the_missing_balance() -
         max_fee_per_gas_wei=15_000_000_000,
         wallet_balance_avax=0.5,
         minimum_reserve_avax=0.05,
+        gas_units_per_order=AAVE_DCA_ORDER_ESTIMATED_GAS_UNITS,
     )
     assert not native_gas_requirement.is_sufficient
     assert native_gas_requirement.missing_balance_avax == pytest.approx(0.132)
@@ -71,6 +73,7 @@ def test_compute_aave_dca_native_gas_requirement_accepts_an_exact_balance() -> N
         max_fee_per_gas_wei=15_000_000_000,
         wallet_balance_avax=0.05,
         minimum_reserve_avax=0.05,
+        gas_units_per_order=AAVE_DCA_ORDER_ESTIMATED_GAS_UNITS,
     )
     assert native_gas_requirement.is_sufficient
 

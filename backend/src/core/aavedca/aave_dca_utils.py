@@ -5,7 +5,10 @@ from decimal import Decimal
 from typing import Optional
 
 from src.configuration.config import settings
-from src.core.aavedca.aave_dca_constants import AAVE_DCA_ORDER_ESTIMATED_GAS_UNITS
+from src.core.aavedca.aave_dca_constants import (
+    AAVE_DCA_NATIVE_GAS_ALERT_WORSENING_RATIO,
+    AAVE_DCA_NATIVE_GAS_CRITICAL_COVERED_ORDER_COUNT,
+)
 from src.core.aavedca.aave_dca_structures import (
     AaveDcaAllocationDecision,
     AaveDcaNativeGasRequirement,
@@ -117,20 +120,64 @@ def compute_aave_dca_native_gas_requirement(
         max_fee_per_gas_wei: int,
         wallet_balance_avax: float,
         minimum_reserve_avax: float,
+        gas_units_per_order: int,
 ) -> AaveDcaNativeGasRequirement:
-    estimated_gas_cost_avax: float = order_count * AAVE_DCA_ORDER_ESTIMATED_GAS_UNITS * max_fee_per_gas_wei / (10 ** 18)
+    order_gas_cost_avax: float = gas_units_per_order * max_fee_per_gas_wei / (10 ** 18)
+    estimated_gas_cost_avax: float = order_count * order_gas_cost_avax
     required_balance_avax: float = estimated_gas_cost_avax + minimum_reserve_avax
+    is_sufficient: bool = wallet_balance_avax >= required_balance_avax
+    covered_order_count: int = order_count
+    if not is_sufficient and order_gas_cost_avax > 0:
+        spendable_balance_avax: float = max(wallet_balance_avax - minimum_reserve_avax, 0.0)
+        covered_order_count = min(int(spendable_balance_avax / order_gas_cost_avax), order_count)
     return AaveDcaNativeGasRequirement(
         order_count=order_count,
-        gas_units_per_order=AAVE_DCA_ORDER_ESTIMATED_GAS_UNITS,
+        gas_units_per_order=gas_units_per_order,
         max_fee_per_gas_wei=max_fee_per_gas_wei,
         estimated_gas_cost_avax=estimated_gas_cost_avax,
         minimum_reserve_avax=minimum_reserve_avax,
         required_balance_avax=required_balance_avax,
         wallet_balance_avax=wallet_balance_avax,
         missing_balance_avax=max(required_balance_avax - wallet_balance_avax, 0.0),
-        is_sufficient=wallet_balance_avax >= required_balance_avax,
+        covered_order_count=covered_order_count,
+        is_sufficient=is_sufficient,
     )
+
+
+def is_aave_dca_native_gas_critical(native_gas_requirement: AaveDcaNativeGasRequirement) -> bool:
+    return (
+            not native_gas_requirement.is_sufficient
+            and native_gas_requirement.covered_order_count < AAVE_DCA_NATIVE_GAS_CRITICAL_COVERED_ORDER_COUNT
+    )
+
+
+def is_aave_dca_native_gas_shortfall_worse_than_alerted(
+        native_gas_requirement: AaveDcaNativeGasRequirement,
+        alerted_missing_balance_avax: Optional[float],
+        alerted_covered_order_count: Optional[int],
+) -> bool:
+    if alerted_missing_balance_avax is None or alerted_covered_order_count is None:
+        return True
+    missing_balance_increase_avax: float = native_gas_requirement.missing_balance_avax - alerted_missing_balance_avax
+    if missing_balance_increase_avax >= AAVE_DCA_NATIVE_GAS_ALERT_WORSENING_RATIO * native_gas_requirement.required_balance_avax:
+        return True
+    return (
+            is_aave_dca_native_gas_critical(native_gas_requirement)
+            and native_gas_requirement.covered_order_count < alerted_covered_order_count
+    )
+
+
+def is_aave_dca_native_gas_shortfall_eased_since_alert(
+        native_gas_requirement: AaveDcaNativeGasRequirement,
+        alerted_missing_balance_avax: float,
+) -> bool:
+    missing_balance_decrease_avax: float = alerted_missing_balance_avax - native_gas_requirement.missing_balance_avax
+    return missing_balance_decrease_avax >= AAVE_DCA_NATIVE_GAS_ALERT_WORSENING_RATIO * native_gas_requirement.required_balance_avax
+
+
+def is_aave_dca_native_gas_comfortably_sufficient(native_gas_requirement: AaveDcaNativeGasRequirement) -> bool:
+    comfortable_balance_avax: float = native_gas_requirement.required_balance_avax * (1 + AAVE_DCA_NATIVE_GAS_ALERT_WORSENING_RATIO)
+    return native_gas_requirement.wallet_balance_avax >= comfortable_balance_avax
 
 
 def is_aave_dca_strategy_status_transition_allowed(

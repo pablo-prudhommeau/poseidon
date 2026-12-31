@@ -129,6 +129,7 @@ def test_create_new_aave_dca_strategy_route_returns_409_with_the_missing_gas() -
         required_balance_avax=0.8648,
         wallet_balance_avax=0.5,
         missing_balance_avax=0.3648,
+        covered_order_count=1,
         is_sufficient=False,
     )
 

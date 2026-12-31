@@ -22,6 +22,7 @@ from src.core.aavedca.aave_dca_structures import (
 )
 from src.core.aavedca.aave_dca_utils import (
     format_allocation_decision_label,
+    is_aave_dca_native_gas_critical,
     resolve_pipeline_step_descriptor,
 )
 from src.core.utils.symbol_utils import get_currency_symbol
@@ -294,16 +295,20 @@ def delete_dca_order_telegram_message(dca_order: AaveDcaOrder, order_dao: AaveDc
 def dispatch_aave_dca_native_gas_shortfall_alert(
         dca_strategy: AaveDcaStrategy,
         native_gas_requirement: AaveDcaNativeGasRequirement,
-) -> None:
-    send_alert(
-        title=f"[{dca_strategy.target_asset_symbol}] AVAX insuffisant pour la suite de la stratégie",
+        worst_case_requirement: AaveDcaNativeGasRequirement,
+) -> bool:
+    is_critical: bool = is_aave_dca_native_gas_critical(native_gas_requirement)
+    title: str = "AVAX bientôt épuisé" if is_critical else "AVAX à prévoir pour la suite de la stratégie"
+    sent_message_identifier: Optional[int] = send_alert(
+        title=f"[{dca_strategy.target_asset_symbol}] {title}",
         body=(
             f"⛽ Solde: {native_gas_requirement.wallet_balance_avax:.4f} AVAX\n"
-            f"📈 Besoin pour {native_gas_requirement.order_count} ordre(s) restant(s): "
-            f"{native_gas_requirement.required_balance_avax:.4f} AVAX\n"
-            f"➕ À ajouter: {native_gas_requirement.missing_balance_avax:.4f} AVAX"
+            f"🛒 Ordres couverts, marge comprise: {native_gas_requirement.covered_order_count} "
+            f"sur {native_gas_requirement.order_count}\n"
+            f"➕ À ajouter: {native_gas_requirement.missing_balance_avax:.4f} AVAX "
+            f"({worst_case_requirement.missing_balance_avax:.4f} pour couvrir le pire des cas)"
         ),
-        emoji_indicator="⛽",
+        emoji_indicator="🚨" if is_critical else "⛽",
     )
     logger.warning(
         "[AAVEDCA][NOTIFICATION][GAS] Native gas below the remaining need — strategy_id=%s wallet_balance_avax=%.6f "
@@ -313,6 +318,7 @@ def dispatch_aave_dca_native_gas_shortfall_alert(
         native_gas_requirement.required_balance_avax,
         native_gas_requirement.order_count,
     )
+    return sent_message_identifier is not None
 
 
 def order_status_requires_approval_footer(dca_order: AaveDcaOrder) -> bool:

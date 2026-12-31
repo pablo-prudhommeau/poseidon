@@ -115,6 +115,7 @@ class AaveDcaNativeGasRequirement(BaseModel):
     required_balance_avax: float
     wallet_balance_avax: float
     missing_balance_avax: float
+    covered_order_count: int
     is_sufficient: bool
 
 

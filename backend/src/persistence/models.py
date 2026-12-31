@@ -313,6 +313,8 @@ class AaveDcaStrategy(DatabaseBaseModel):
     total_deployed_amount: Mapped[float] = mapped_column(Float, nullable=False)
     average_purchase_price: Mapped[float] = mapped_column(Float, nullable=False)
     historical_backtest_payload: Mapped[dict[str, object]] = mapped_column(JSON, nullable=False)
+    native_gas_alerted_missing_avax: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
+    native_gas_alerted_covered_order_count: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
     created_at: Mapped[datetime] = mapped_column(nullable=False)
     updated_at: Mapped[datetime] = mapped_column(nullable=False)
     execution_orders: Mapped[list[AaveDcaOrder]] = relationship("AaveDcaOrder", back_populates="parent_strategy", cascade="all, delete-orphan")

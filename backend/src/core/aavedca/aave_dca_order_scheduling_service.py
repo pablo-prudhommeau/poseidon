@@ -73,6 +73,7 @@ class AaveDcaOrderSchedulingService:
                 dca_strategy=dca_strategy,
                 remaining_order_count=remaining_order_count,
             )
+            self.database_session.commit()
         except Exception as exception:
             logger.exception(
                 "[AAVEDCA][SCHEDULING][GAS] Native gas requirement check failed for strategy_id=%s: %s",
